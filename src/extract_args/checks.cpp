@@ -1,10 +1,15 @@
 #include "checks.hpp"
 
+#include <cctype>
+#include <cstddef>
+#include <cstdlib>
 #include <iostream>
+#include <string>
 
 bool is_number(const std::string &input) {
     std::string::const_iterator i = input.begin();
-    while (i != input.end() && std::isdigit(*i)) {
+    // <cctype> needs an unsigned char value: a non-ascii byte is a negative char, which is undefined behaviour
+    while (i != input.end() && std::isdigit(static_cast<unsigned char>(*i))) {
         ++i;
     }
 
