@@ -1,6 +1,6 @@
 #include "analyse_game.hpp"
 #include "get_ucigo_bestmove.hpp"
-#include "score_comments.hpp"
+#include "assess_move.hpp"
 
 #include "../utils/logger.hpp"
 #include "../utils/process_utils.hpp"
@@ -326,7 +326,7 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
 
             // analyse the player's move
 
-            std::string mv_player, comment = "", comment_type = "", tmp_item;
+            std::string mv_player, comment;
             int mv_player_cp = 0; // best move's centipawn
             int mv_player_cm = 0; // best move's checkmate after certain 'n' moves.
 
@@ -349,45 +349,27 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
                     mv_player_cm            = player_score.mate_in_moves;
                 }
 
-                int cp_pmv_bmv_diff = mv_player_cp - mv_best_cp;
-                comment = score_comments(cp_pmv_bmv_diff, mv_player_cp, mv_player_cm, mv_best_cm);
+                int cp_pmv_bmv_diff   = mv_player_cp - mv_best_cp;
+                const auto assessed   = assessment::assess_move(cp_pmv_bmv_diff, mv_player_cp, mv_player_cm, mv_best_cm);
+                const auto &label     = assessment::info(assessed.label);
+                const bool white_to_move = moving_player == Piece::White;
+
+                // apgn's own words: " <label> <status>", e.g. " blunder !?? LOSING"
+                comment = std::string(" ") + label.text + " " + assessment::status_text(assessed.status);
+
+                chess_game.label_counts.at(curr_player)[assessed.label]++;
 
                 // the whole annotation of this move is built in this one string, and written once below
                 // unless --min-loss leaves the move unannotated
                 std::string move_comment;
 
-                std::istringstream interpret_stream(comment);
-                interpret_stream >> tmp_item;
-                comment_type.append(tmp_item);
-                comment_type.push_back(' ');
-                interpret_stream >> tmp_item;
-                comment_type.append(tmp_item);
-
-                // score_comments() returns " <label> <status>", e.g. " blunder !?? LOSING"
-                std::string position_status;
-                interpret_stream >> position_status;
-
-                if (chess_game.interpret_stats.at(curr_player).find(comments::rank(comment_type)) ==
-                    chess_game.interpret_stats.at(curr_player).end()) {
-                    chess_game.interpret_stats.at(curr_player)[comments::rank(comment_type)] = 0.0;
-                }
-
-                chess_game.interpret_stats.at(curr_player)[comments::rank(comment_type)]++;
-
-                const bool white_to_move = moving_player == Piece::White;
-
                 // --move-symbols: the NAGs belong right after the move, before any comment
                 if (opts.move_symbols != OutputMode::Apgn) {
-                    const auto move_glyph     = comments::move_nag(comment_type);
-                    const auto position_glyph = comments::position_nag(position_status, white_to_move);
-
-                    if (!move_glyph.empty()) {
-                        move_comment += " " + move_glyph;
+                    if (*label.nag != '\0') {
+                        move_comment += std::string(" ") + label.nag;
                     }
 
-                    if (!position_glyph.empty()) {
-                        move_comment += " " + position_glyph;
-                    }
+                    move_comment += " " + assessment::position_nag(assessed.status, white_to_move);
                 }
 
                 // what goes inside the comment's braces. it can be empty: a move that delivers mate has no
@@ -455,7 +437,7 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
                 const int centipawn_loss = mv_best_cp - mv_player_cp;
 
                 if (opts.min_loss <= 0 || mate_found || centipawn_loss >= opts.min_loss) {
-                    chess_game.comments[i] = move_comment;
+                    chess_game.annotations[i] = move_comment;
                 }
 
                 // --stop-at-score: the game is decided, stop analysing the rest of it. the remaining moves stay
@@ -556,7 +538,7 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
 
     std::string analyzed_game;
     analyzed_game.reserve(
-        chess_game.moves.size() * 5 + chess_game.tags.size() * 15 + chess_game.comments.size() * 30);
+        chess_game.moves.size() * 5 + chess_game.tags.size() * 15 + chess_game.annotations.size() * 30);
 
     for (const auto &tag : chess_game.tags) {
         auto key   = tag.first;
@@ -578,8 +560,8 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
         // the last element of `moves` is the game result ("1-0", "*", ...), every move before it can have a comment
         // moves without a comment (e.g. skipped by --analyse-start-on-move) still need a separator
         if ((opts.piece == Piece::Both || opts.piece == moving_player) && i < move_count &&
-            chess_game.comments.find(i) != chess_game.comments.end()) {
-            analyzed_game.append(chess_game.comments[i]);
+            chess_game.annotations.find(i) != chess_game.annotations.end()) {
+            analyzed_game.append(chess_game.annotations[i]);
         } else {
             analyzed_game.push_back(' ');
         }

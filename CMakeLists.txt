@@ -50,7 +50,7 @@ add_executable(${PROJECT_NAME}
     ${CMAKE_SOURCE_DIR}/src/extract_args/get_defaults.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/analyse_game.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/get_ucigo_bestmove.cpp
-    ${CMAKE_SOURCE_DIR}/src/analyse_game/score_comments.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/assess_move.cpp
     ${CMAKE_SOURCE_DIR}/src/load_games/load_games.cpp
     ${CMAKE_SOURCE_DIR}/src/save_games/save_games.cpp
     ${CMAKE_SOURCE_DIR}/src/generate_stats/generate_stats.cpp

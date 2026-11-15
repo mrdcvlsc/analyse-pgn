@@ -1,6 +1,6 @@
 #include "generate_stats.hpp"
 
-#include "../analyse_game/score_comments.hpp"
+#include "../analyse_game/assess_move.hpp"
 #include "../utils/logger.hpp"
 
 #include <glaze/glaze.hpp>
@@ -50,37 +50,14 @@ bool generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat
                 }
             }
 
-            for (const auto &[ranked_comment, cnt] : chess_game.interpret_stats.at(curr_player)) {
-                total_player_moves.at(curr_player) += cnt;
+            // in rank order, the order of the Label enum
+            for (const auto &[label, count] : chess_game.label_counts.at(curr_player)) {
+                const auto &label_info = assessment::info(label);
 
-                auto [rank, comment] = ranked_comment;
+                total_player_moves.at(curr_player) += count;
+                total_player_score.at(curr_player) += count * label_info.weight;
 
-                // exact matches: a substring search finds "mistake ??" inside "mistake ???"
-                if (comment == comments::winning::BRILLIANT.second) {
-                    total_player_score.at(curr_player) += (cnt * 1.00);
-                } else if (comment == comments::winning::EXCELLENT.second) {
-                    total_player_score.at(curr_player) += (cnt * 0.98);
-                } else if (comment == comments::winning::GOOD.second) {
-                    total_player_score.at(curr_player) += (cnt * 0.97);
-                } else if (comment == comments::losing::ACCURATE_3.second) {
-                    total_player_score.at(curr_player) += (cnt * 0.80);
-                } else if (comment == comments::losing::ACCURATE_2.second) {
-                    total_player_score.at(curr_player) += (cnt * 0.77);
-                } else if (comment == comments::losing::QUESTIONABLE.second) {
-                    total_player_score.at(curr_player) += (cnt * 0.75);
-                } else if (comment == comments::losing::INACCURATE.second) {
-                    total_player_score.at(curr_player) += (cnt * 0.15);
-                } else if (comment == comments::losing::MISTAKE_2.second) {
-                    total_player_score.at(curr_player) += (cnt * 0.10);
-                } else if (comment == comments::losing::MISTAKE_3.second) {
-                    total_player_score.at(curr_player) += (cnt * 0.05);
-                } else if (comment == comments::winning::MISSED.second) {
-                    total_player_score.at(curr_player) += (cnt * 0.75);
-                } else if (comment == comments::losing::BLUNDER.second) {
-                    total_player_score.at(curr_player) += (cnt * 0.01);
-                }
-
-                player_stat.move_stats.push_back(std::make_pair(comment, cnt));
+                player_stat.move_stats.push_back(std::make_pair(std::string(label_info.text), count));
             }
 
             // a side with no analysed moves (e.g. excluded with --player) has no accuracy, leave it out
