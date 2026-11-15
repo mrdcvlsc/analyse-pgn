@@ -16,9 +16,9 @@
 namespace process = boost::process;
 namespace asio    = boost::asio;
 
+// returns the `bestmove` line of a uci `go` command and the last `info` line that has a score.
 std::pair<std::string, std::string> get_ucigo_bestmove(process::process &uci_process,
     const std::string &go_command,
     asio::writable_pipe &pipe_stdin,
     asio::readable_pipe &pipe_stdout,
-    asio::streambuf &child_stdout_buf,
-    const UciOptions &opts);
+    asio::streambuf &child_stdout_buf);

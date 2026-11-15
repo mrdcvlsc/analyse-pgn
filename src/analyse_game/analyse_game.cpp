@@ -11,17 +11,17 @@
 #include <boost/asio.hpp>
 #include <boost/asio/buffer.hpp>
 #include <boost/asio/error.hpp>
-#include <boost/asio/impl/read.hpp>
-#include <boost/asio/impl/read_until.hpp>
-#include <boost/asio/impl/write.hpp>
+#include <boost/asio/read.hpp>
+#include <boost/asio/read_until.hpp>
 #include <boost/asio/readable_pipe.hpp>
-#include <boost/asio/registered_buffer.hpp>
 #include <boost/asio/streambuf.hpp>
 #include <boost/asio/writable_pipe.hpp>
+#include <boost/asio/write.hpp>
 #include <boost/process.hpp>
 #include <boost/process/v2/process.hpp>
-#include <boost/system/detail/error_code.hpp>
+#include <boost/system/error_code.hpp>
 
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -34,6 +34,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <utility>
 
@@ -52,6 +53,43 @@ static std::string parse_bestmove(const std::string &bestmove_line) {
     }
 
     return "";
+}
+
+// a search score from the moving player's point of view: centipawns, or a forced mate in N moves (negative when
+// the moving player gets mated); a uci engine reports one or the other
+struct SearchScore {
+    int centipawns    = 0;
+    int mate_in_moves = 0;
+};
+
+// the score in a uci "info ... score cp <n> ..." or "info ... score mate <n> ..." line. std::from_chars reports
+// malformed text, which std::atoi would have turned into 0, a level score.
+static SearchScore parse_score(const std::string &info_line) {
+    SearchScore score;
+    std::istringstream words(info_line);
+    std::string word;
+
+    while (words >> word) {
+        if (word != "cp" && word != "mate") {
+            continue;
+        }
+
+        std::string value;
+        words >> value;
+
+        int number            = 0;
+        const auto *value_end = value.data() + value.size();
+        const auto [end, ec]  = std::from_chars(value.data(), value_end, number);
+
+        if (ec != std::errc{} || end != value_end) {
+            throw std::runtime_error("unexpected score in the chess engine's output: " + info_line);
+        }
+
+        (word == "cp" ? score.centipawns : score.mate_in_moves) = number;
+        break;
+    }
+
+    return score;
 }
 
 // a centipawn score in pawns: "0.25", "-1.30", or with plus_sign "+2.14"
@@ -234,11 +272,13 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
     // a steady clock: in libstdc++ high_resolution_clock is the wall clock, which can jump during a long analysis
     auto start = std::chrono::steady_clock::now();
 
-    std::array<int, 2> prev_cm_in_nmoves{0, 0};
-
     // until_move is a move number; each move is two plies (white + black)
-    for (int i = 0; i < (chess_game.moves.size() - 1) && i < opts.until_move * 2; i++) {
-        std::cout << "\r" << static_cast<float>(i) / static_cast<float>(chess_game.moves.size() - 1) * 100.f
+    // the last element of `moves` is the game result; std::ssize keeps the count signed, so an empty list cannot
+    // wrap around to a huge size
+    const auto move_count = std::ssize(chess_game.moves) - 1;
+
+    for (int i = 0; i < move_count && i < opts.until_move * 2; i++) {
+        std::cout << "\r" << static_cast<float>(i) / static_cast<float>(move_count) * 100.f
                   << "%...";
 
         DEBUG_LOG("turn : " + std::to_string(i + 1) + "\n");
@@ -262,7 +302,7 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
                 std::string get_best_mv = "go depth " + std::to_string(opts.depth) + "\n";
 
                 auto result =
-                    get_ucigo_bestmove(uci_process, get_best_mv, pipe_stdin, pipe_stdout, child_stdout_buf, opts);
+                    get_ucigo_bestmove(uci_process, get_best_mv, pipe_stdin, pipe_stdout, child_stdout_buf);
 
                 mv_best = parse_bestmove(result.first);
 
@@ -279,22 +319,9 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
                     }
                 }
 
-                std::string item;
-                std::istringstream strstream(result.second);
-
-                while (strstream >> item) {
-                    if (item == "cp") {
-                        strstream >> item;
-                        mv_best_cp = std::atoi(item.c_str());
-                        break;
-                    }
-
-                    if (item == "mate") {
-                        strstream >> item;
-                        mv_best_cm = std::atoi(item.c_str());
-                        break;
-                    }
-                }
+                const auto best_score = parse_score(result.second);
+                mv_best_cp            = best_score.centipawns;
+                mv_best_cm            = best_score.mate_in_moves;
             }
 
             // analyse the player's move
@@ -312,31 +339,18 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
                     std::string analyse_player_mv =
                         "go depth " + std::to_string(opts.depth) + " searchmoves " + move + "\n";
 
-                    auto result = get_ucigo_bestmove(uci_process, analyse_player_mv, pipe_stdin, pipe_stdout,
-                        child_stdout_buf, opts);
+                    auto result =
+                        get_ucigo_bestmove(uci_process, analyse_player_mv, pipe_stdin, pipe_stdout, child_stdout_buf);
 
                     mv_player = parse_bestmove(result.first);
 
-                    std::string item;
-                    std::istringstream strstream(result.second);
-
-                    while (strstream >> item) {
-                        if (item == "cp") {
-                            strstream >> item;
-                            mv_player_cp = std::atoi(item.c_str());
-                            break;
-                        }
-
-                        if (item == "mate") {
-                            strstream >> item;
-                            mv_player_cm = std::atoi(item.c_str());
-                            break;
-                        }
-                    }
+                    const auto player_score = parse_score(result.second);
+                    mv_player_cp            = player_score.centipawns;
+                    mv_player_cm            = player_score.mate_in_moves;
                 }
 
                 int cp_pmv_bmv_diff = mv_player_cp - mv_best_cp;
-                comment = score_comments(cp_pmv_bmv_diff, mv_player_cp, mv_best_cp, mv_player_cm, mv_best_cm);
+                comment = score_comments(cp_pmv_bmv_diff, mv_player_cp, mv_player_cm, mv_best_cm);
 
                 // the whole annotation of this move is built in this one string, and written once below
                 // unless --min-loss leaves the move unannotated
@@ -482,8 +496,6 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
                                                        : (" centipawn " + std::to_string(mv_player_cp))));
 
             DEBUG_LOG("*******************************************");
-
-            prev_cm_in_nmoves.at(curr_player) = mv_player_cm;
         }
 
         // send moves to the engine
@@ -558,14 +570,14 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
 
     analyzed_game.push_back('\n');
 
-    for (int i = 0; i < chess_game.moves.size(); i++) {
+    for (int i = 0; i < std::ssize(chess_game.moves); i++) {
         auto moving_player = static_cast<Piece>((i + chess_game.first_player) % 2);
 
         analyzed_game.append(chess_game.moves[i]);
 
         // the last element of `moves` is the game result ("1-0", "*", ...), every move before it can have a comment
         // moves without a comment (e.g. skipped by --analyse-start-on-move) still need a separator
-        if ((opts.piece == Piece::Both || opts.piece == moving_player) && i < chess_game.moves.size() - 1 &&
+        if ((opts.piece == Piece::Both || opts.piece == moving_player) && i < move_count &&
             chess_game.comments.find(i) != chess_game.comments.end()) {
             analyzed_game.append(chess_game.comments[i]);
         } else {

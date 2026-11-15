@@ -31,7 +31,7 @@ bool is_pawn_number(const std::string &input) {
 }
 
 void assert_missing_flagvalue(int index, std::size_t arg_cnt, const std::string &argument) {
-    if (index + 1 >= arg_cnt) {
+    if (static_cast<std::size_t>(index) + 1 >= arg_cnt) {
         std::cerr << "INVALID ARGUMENT:\n\n\tThe given flag '" << argument << "' does not have a value\n\n";
         exit(1);
     }

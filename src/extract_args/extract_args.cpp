@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -125,7 +126,7 @@ std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]) {
 
     auto piece = "Both";
 
-    for (int i = 0; i < arguments.size(); i++) {
+    for (int i = 0; i < std::ssize(arguments); i++) {
         if (arguments[i] == "--engine") {
             assert_missing_flagvalue(i, arguments.size(), arguments[i]);
             if (std::filesystem::exists(arguments[++i])) {

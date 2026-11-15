@@ -31,4 +31,6 @@ std::string move_nag(const std::string &label);
 std::string position_nag(const std::string &status, bool white_to_move);
 } // namespace comments
 
-std::string score_comments(int cp_pmvbmv_dif, int cp_pmv, int cp_bmv, int cm_pmv, int cm_bmv);
+// cp_pmvbmv_dif: the played move's centipawns minus the best move's; cp_pmv: the played move's centipawns;
+// cm_pmv / cm_bmv: the played / best move's forced mate in N moves (0 when there is none)
+std::string score_comments(int cp_pmvbmv_dif, int cp_pmv, int cm_pmv, int cm_bmv);

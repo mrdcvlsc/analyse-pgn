@@ -5,8 +5,7 @@ std::pair<std::string, std::string> get_ucigo_bestmove(process::process &uci_pro
     const std::string &go_command,
     asio::writable_pipe &pipe_stdin,
     asio::readable_pipe &pipe_stdout,
-    asio::streambuf &child_stdout_buf,
-    const UciOptions &opts) {
+    asio::streambuf &child_stdout_buf) {
 
     error_code ec;
 
