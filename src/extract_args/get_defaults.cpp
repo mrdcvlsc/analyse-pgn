@@ -22,16 +22,16 @@ std::pair<std::filesystem::path, UciOptions> get_defaults() {
 
     auto options = UciOptions{};
 
-    options.depth         = 11;
-    options.threads       = threads_to_use;
-    options.hash_size     = 850;
-    options.start_on_move = 0;
-    options.until_move    = 1'000;
-    options.min_loss      = 0;
-    options.stop_at_score = 0;
-    options.piece         = Piece::Both;
-    options.move_symbols  = OutputMode::Apgn;
-    options.eval_format   = OutputMode::Apgn;
+    options.depth            = 11;
+    options.threads          = threads_to_use;
+    options.hash_size_mb     = 850;
+    options.start_on_move    = 0;
+    options.until_move       = 1'000;
+    options.min_loss_cp      = 0;
+    options.stop_at_score_cp = 0;
+    options.player_filter    = Side::Both;
+    options.move_symbols     = OutputMode::Apgn;
+    options.eval_format      = OutputMode::Apgn;
 
     return std::make_pair(chess_engine, options);
 }

@@ -78,15 +78,15 @@ static int run_apgn(int argc, char *argv[]) {
 
         std::cout << '\n';
 
-        std::string analyzed_games = "";
+        std::string analysed_games = "";
         for (auto &chess_game : chess_games) {
-            analyzed_games += analyse_game(chess_game, chess_engine_exe, options) + '\n';
+            analysed_games += analyse_game(chess_game, chess_engine_exe, options) + '\n';
         }
 
         std::cout << '\n';
 
-        auto analyzed_pgn_file = (pgn_file.parent_path() / ("analyzed-" + pgn_file.filename().string())).string();
-        missing_games += save_games(analyzed_pgn_file, analyzed_games, chess_games.size());
+        auto analysed_pgn_file = (pgn_file.parent_path() / ("analyzed-" + pgn_file.filename().string())).string();
+        missing_games += save_games(analysed_pgn_file, analysed_games, chess_games.size());
 
         std::cout << '\n';
 

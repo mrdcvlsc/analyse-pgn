@@ -120,7 +120,7 @@ std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]) {
         arguments.push_back(argv[i]);
     }
 
-    auto piece = "Both";
+    auto player_text = "Both";
 
     for (int i = 0; i < std::ssize(arguments); i++) {
         if (arguments[i] == "--engine") {
@@ -147,7 +147,7 @@ std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]) {
         } else if (arguments[i] == "--hash-size") {
             require_flag_value(i, arguments.size(), arguments[i]);
             if (is_number(arguments[++i])) {
-                options.hash_size = flag_number(arguments[i - 1], arguments[i], 1, 33'554'432);
+                options.hash_size_mb = flag_number(arguments[i - 1], arguments[i], 1, 33'554'432);
             } else {
                 throw_invalid_value("hash-size value", arguments[i - 1], arguments[i]);
             }
@@ -156,28 +156,28 @@ std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]) {
             i++;
 
             if (arguments[i] == "Both") {
-                options.piece = Piece::Both;
-                piece         = "Both";
+                options.player_filter = Side::Both;
+                player_text           = "Both";
             } else if (arguments[i] == "White") {
-                options.piece = Piece::White;
-                piece         = "White";
+                options.player_filter = Side::White;
+                player_text           = "White";
             } else if (arguments[i] == "Black") {
-                options.piece = Piece::Black;
-                piece         = "Black";
+                options.player_filter = Side::Black;
+                player_text           = "Black";
             } else {
                 throw_invalid_value("player value", arguments[i - 1], arguments[i]);
             }
         } else if (arguments[i] == "--min-loss") {
             require_flag_value(i, arguments.size(), arguments[i]);
             if (is_pawn_number(arguments[++i])) {
-                options.min_loss = flag_pawns(arguments[i - 1], arguments[i], 0, 1'000);
+                options.min_loss_cp = flag_pawns(arguments[i - 1], arguments[i], 0, 1'000);
             } else {
                 throw_invalid_value("min-loss value", arguments[i - 1], arguments[i]);
             }
         } else if (arguments[i] == "--stop-at-score") {
             require_flag_value(i, arguments.size(), arguments[i]);
             if (is_pawn_number(arguments[++i])) {
-                options.stop_at_score = flag_pawns(arguments[i - 1], arguments[i], 1, 10'000);
+                options.stop_at_score_cp = flag_pawns(arguments[i - 1], arguments[i], 1, 10'000);
             } else {
                 throw_invalid_value("stop-at-score value", arguments[i - 1], arguments[i]);
             }
@@ -218,12 +218,14 @@ std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]) {
 
     std::cout << "\nengine                 : " << chess_engine_exe.string()
               << "\nthreads                : " << options.threads << "\ndepth                  : " << options.depth
-              << "\nhash size              : " << options.hash_size << "\nplayer to analyse      : " << piece
+              << "\nhash size              : " << options.hash_size_mb
+              << "\nplayer to analyse      : " << player_text
               << "\nstart analysis on move : " << options.start_on_move
               << "\nanalyse until move     : " << options.until_move
-              << "\nminimum loss annotated : " << pawns_text(options.min_loss) << " pawns"
+              << "\nminimum loss annotated : " << pawns_text(options.min_loss_cp) << " pawns"
               << "\nstop at score          : "
-              << ((options.stop_at_score > 0) ? (pawns_text(options.stop_at_score) + " pawns") : std::string("off"))
+              << ((options.stop_at_score_cp > 0) ? (pawns_text(options.stop_at_score_cp) + " pawns")
+                                                 : std::string("off"))
               << "\nmove symbols           : " << output_mode_text(options.move_symbols)
               << "\neval format            : " << output_mode_text(options.eval_format) << "\n\n";
 

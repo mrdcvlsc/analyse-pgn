@@ -41,7 +41,7 @@ static std::size_t count_games(const std::string &filename) {
 
 std::size_t save_games(
     const std::string &output_filename, const std::string &long_algebraic_notation_games, std::size_t game_count) {
-    std::cout << "saving analyzed pgn file : " << output_filename << '\n';
+    std::cout << "saving analysed pgn file : " << output_filename << '\n';
 
     namespace asio    = boost::asio;
     namespace process = boost::process;

@@ -209,7 +209,7 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
 
     // set uci transposition hash table size to 850MB
 
-    std::string set_hash_size = "setoption name Hash value " + std::to_string(opts.hash_size) + "\n";
+    std::string set_hash_size = "setoption name Hash value " + std::to_string(opts.hash_size_mb) + "\n";
     DEBUG_LOG(">>> send: " + set_hash_size);
     asio::write(pipe_stdin, asio::buffer(set_hash_size), ec);
     check_for_error("error on '" + set_hash_size + "': ", uci_process, ec);
@@ -268,7 +268,7 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
 
     moves.pop_back(); // we're removing the new line after feeding it to the child process
 
-    std::cout << "analyzing current game...\n";
+    std::cout << "analysing current game...\n";
     // a steady clock: in libstdc++ high_resolution_clock is the wall clock, which can jump during a long analysis
     auto start = std::chrono::steady_clock::now();
 
@@ -284,7 +284,7 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
         DEBUG_LOG("turn : " + std::to_string(i + 1) + "\n");
         DEBUG_LOG("moves: " + std::to_string(chess_game.moves.size()) + "\n");
 
-        const auto moving_player = static_cast<Piece>((i + chess_game.first_player) % 2);
+        const auto moving_player = static_cast<Side>((i + chess_game.first_player) % 2);
         const auto curr_player   = (i + chess_game.first_player) % 2;
         const auto move          = to_uci_move(chess_game.moves[i]);
 
@@ -298,7 +298,7 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
             int mv_best_cp = 0; // best move's centipawn
             int mv_best_cm = 0; // best move's checkmate after certain 'n' moves.
 
-            if (opts.piece == Piece::Both || opts.piece == moving_player) {
+            if (opts.player_filter == Side::Both || opts.player_filter == moving_player) {
                 std::string get_best_mv = "go depth " + std::to_string(opts.depth) + "\n";
 
                 auto result =
@@ -330,7 +330,7 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
             int mv_player_cp = 0; // best move's centipawn
             int mv_player_cm = 0; // best move's checkmate after certain 'n' moves.
 
-            if (opts.piece == Piece::Both || opts.piece == moving_player) {
+            if (opts.player_filter == Side::Both || opts.player_filter == moving_player) {
                 if (move == mv_best) {
                     mv_player    = mv_best;
                     mv_player_cp = mv_best_cp;
@@ -352,7 +352,7 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
                 int cp_pmv_bmv_diff   = mv_player_cp - mv_best_cp;
                 const auto assessed   = assessment::assess_move(cp_pmv_bmv_diff, mv_player_cp, mv_player_cm, mv_best_cm);
                 const auto &label     = assessment::info(assessed.label);
-                const bool white_to_move = moving_player == Piece::White;
+                const bool white_to_move = moving_player == Side::White;
 
                 // apgn's own words: " <label> <status>", e.g. " blunder !?? LOSING"
                 comment = std::string(" ") + label.text + " " + assessment::status_text(assessed.status);
@@ -431,18 +431,18 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
                 // either search found a forced mate (for or against the player)
                 const bool mate_found = (mv_player_cm != 0) || (mv_best_cm != 0);
 
-                // --min-loss: a move that is less than `min_loss` centipawns worse than the engine's best
+                // --min-loss: a move that is less than `min_loss_cp` centipawns worse than the engine's best
                 // move is left unannotated. a move involving a forced mate is always annotated, because a
                 // centipawn loss is not meaningful for it. the statistics count the move either way.
                 const int centipawn_loss = mv_best_cp - mv_player_cp;
 
-                if (opts.min_loss <= 0 || mate_found || centipawn_loss >= opts.min_loss) {
+                if (opts.min_loss_cp <= 0 || mate_found || centipawn_loss >= opts.min_loss_cp) {
                     chess_game.annotations[i] = move_comment;
                 }
 
                 // --stop-at-score: the game is decided, stop analysing the rest of it. the remaining moves stay
                 // in the output without a comment, and the next game in the file is analysed as usual.
-                if (opts.stop_at_score > 0) {
+                if (opts.stop_at_score_cp > 0) {
                     const int move_number   = (i + chess_game.first_player) / 2 + 1;
                     const int white_view_cp = white_to_move ? mv_player_cp : -mv_player_cp;
 
@@ -456,7 +456,7 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
                         break;
                     }
 
-                    if (std::abs(mv_player_cp) >= opts.stop_at_score) {
+                    if (std::abs(mv_player_cp) >= opts.stop_at_score_cp) {
                         std::cout << "\nscore reached " << pawns_text(white_view_cp, true)
                                   << " pawns from white's point of view on move " << move_number
                                   << ", skipping the rest of this game\n";
@@ -536,39 +536,39 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
 
     std::cout << "adding comments...\n";
 
-    std::string analyzed_game;
-    analyzed_game.reserve(
+    std::string analysed_game;
+    analysed_game.reserve(
         chess_game.moves.size() * 5 + chess_game.tags.size() * 15 + chess_game.annotations.size() * 30);
 
     for (const auto &tag : chess_game.tags) {
         auto key   = tag.first;
         auto value = tag.second;
-        analyzed_game.append("[ ");
-        analyzed_game.append(key);
-        analyzed_game.append(" \"");
-        analyzed_game.append(value);
-        analyzed_game.append("\" ]\n");
+        analysed_game.append("[ ");
+        analysed_game.append(key);
+        analysed_game.append(" \"");
+        analysed_game.append(value);
+        analysed_game.append("\" ]\n");
     }
 
-    analyzed_game.push_back('\n');
+    analysed_game.push_back('\n');
 
     for (int i = 0; i < std::ssize(chess_game.moves); i++) {
-        auto moving_player = static_cast<Piece>((i + chess_game.first_player) % 2);
+        auto moving_player = static_cast<Side>((i + chess_game.first_player) % 2);
 
-        analyzed_game.append(chess_game.moves[i]);
+        analysed_game.append(chess_game.moves[i]);
 
         // the last element of `moves` is the game result ("1-0", "*", ...), every move before it can have a comment
         // moves without a comment (e.g. skipped by --analyse-start-on-move) still need a separator
-        if ((opts.piece == Piece::Both || opts.piece == moving_player) && i < move_count &&
+        if ((opts.player_filter == Side::Both || opts.player_filter == moving_player) && i < move_count &&
             chess_game.annotations.find(i) != chess_game.annotations.end()) {
-            analyzed_game.append(chess_game.annotations[i]);
+            analysed_game.append(chess_game.annotations[i]);
         } else {
-            analyzed_game.push_back(' ');
+            analysed_game.push_back(' ');
         }
     }
 
-    analyzed_game.push_back('\n');
+    analysed_game.push_back('\n');
     std::cout << "analysis of current game done!\n\n";
 
-    return analyzed_game;
+    return analysed_game;
 }
