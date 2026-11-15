@@ -54,27 +54,28 @@ void generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat
 
                 auto [rank, comment] = ranked_comment;
 
-                if (comment.find(comments::winning::BRILLIANT.second) != std::string::npos) {
+                // exact matches: a substring search finds "mistake ??" inside "mistake ???"
+                if (comment == comments::winning::BRILLIANT.second) {
                     total_player_score.at(curr_player) += (cnt * 1.00);
-                } else if (comment.find(comments::winning::EXCELLENT.second) != std::string::npos) {
+                } else if (comment == comments::winning::EXCELLENT.second) {
                     total_player_score.at(curr_player) += (cnt * 0.98);
-                } else if (comment.find(comments::winning::GOOD.second) != std::string::npos) {
+                } else if (comment == comments::winning::GOOD.second) {
                     total_player_score.at(curr_player) += (cnt * 0.97);
-                } else if (comment.find(comments::losing::ACCURATE_3.second) != std::string::npos) {
+                } else if (comment == comments::losing::ACCURATE_3.second) {
                     total_player_score.at(curr_player) += (cnt * 0.80);
-                } else if (comment.find(comments::losing::ACCURATE_2.second) != std::string::npos) {
+                } else if (comment == comments::losing::ACCURATE_2.second) {
                     total_player_score.at(curr_player) += (cnt * 0.77);
-                } else if (comment.find(comments::losing::QUESTIONABLE.second) != std::string::npos) {
+                } else if (comment == comments::losing::QUESTIONABLE.second) {
                     total_player_score.at(curr_player) += (cnt * 0.75);
-                } else if (comment.find(comments::losing::INACCURATE.second) != std::string::npos) {
+                } else if (comment == comments::losing::INACCURATE.second) {
                     total_player_score.at(curr_player) += (cnt * 0.15);
-                } else if (comment.find(comments::losing::MISTAKE_2.second) != std::string::npos) {
+                } else if (comment == comments::losing::MISTAKE_2.second) {
                     total_player_score.at(curr_player) += (cnt * 0.10);
-                } else if (comment.find(comments::losing::MISTAKE_3.second) != std::string::npos) {
+                } else if (comment == comments::losing::MISTAKE_3.second) {
                     total_player_score.at(curr_player) += (cnt * 0.05);
-                } else if (comment.find(comments::winning::MISSED.second) != std::string::npos) {
+                } else if (comment == comments::winning::MISSED.second) {
                     total_player_score.at(curr_player) += (cnt * 0.75);
-                } else if (comment.find(comments::losing::BLUNDER.second) != std::string::npos) {
+                } else if (comment == comments::losing::BLUNDER.second) {
                     total_player_score.at(curr_player) += (cnt * 0.01);
                 }
 

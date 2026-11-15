@@ -33,5 +33,6 @@ string(JSON color GET "${stats}" games 0 player_stats 0 player_color)
 string(JSON accuracy GET "${stats}" games 0 player_stats 0 accuracy)
 assert_equal("${color}" "white" "the first player listed is white")
 
-# 3 x brilliant !!! (1.00) + 1 x mistake ??? (0.05), over 4 moves
-assert_matches("${accuracy}" "^0\\.7625" "white's accuracy uses the mistake ??? weight (0.05), not 0.10: got ${accuracy}")
+# 3 x brilliant !!! (1.00) + 1 x mistake ??? (0.05), over 4 moves = 0.7625; cmake's json reader may print it as
+# 0.76249999999999996. with the 0.10 weight it would be 0.775.
+assert_matches("${accuracy}" "^0\\.762(5|4999)" "white's accuracy uses the mistake ??? weight (0.05), not 0.10: got ${accuracy}")
