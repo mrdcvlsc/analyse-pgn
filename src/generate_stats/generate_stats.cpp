@@ -6,13 +6,14 @@
 #include <glaze/glaze.hpp>
 
 #include <array>
+#include <fstream>
 #include <glaze/json/prettify.hpp>
 #include <limits>
 #include <string>
 #include <utility>
 #include <vector>
 
-void generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat_file) {
+bool generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat_file) {
     JsonStats json_stats;
 
     for (auto &chess_game : chess_games) {
@@ -23,7 +24,7 @@ void generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat
 
         if (chess_game.player_move_centipawn.size() != chess_game.best_move_centipawn.size()) {
             std::cerr << "unable to generate stat file, best move and player move count didn't match\n";
-            return;
+            return false;
         }
 
         GameStats game_stats;
@@ -116,12 +117,14 @@ void generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat
     glz::prettify_json(glz::write_json(json_stats).value_or("error"), final_json);
 
     std::ofstream output_file(stat_file);
+    output_file << final_json;
+    output_file.close();
 
-    if (output_file.is_open()) {
-        output_file << final_json;
-        output_file.close();
-        std::cout << "stats written to '" << stat_file << "' successfully." << '\n';
-    } else {
-        std::cerr << "Error: Unable to open or create file '" << stat_file << "'\n";
+    if (!output_file) {
+        std::cerr << "warning: unable to write the statistics file '" << stat_file << "'\n";
+        return false;
     }
+
+    std::cout << "stats written to '" << stat_file << "' successfully." << '\n';
+    return true;
 }
