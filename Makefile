@@ -39,9 +39,7 @@ win_build_rel:
 clean:
 	@echo "removing pgn-extract object files"
 	@$(MAKE) -C dependencies/pgn-extract clean || true
-	@echo "removing uci-analyse object files"
-	@$(MAKE) -C dependencies/uci-analyser clean || true
-	@echo "removing analyse-pgn binaries files"
-	@rm -f ./bin/analyse ./bin/analyse/analyse ./bin/analyse/analyse.exe ./bin/pgn-extract/pgn-extract ./bin/pgn-extract/pgn-extract.exe ./apgn ./apgn.exe ./pgn_samples/first.analyzed.pgn ./pgn_samples/first.stats.txt || true
+	@echo "removing the apgn and pgn-extract binaries and the sample analysis"
+	@rm -f ./bin/pgn-extract/pgn-extract ./bin/pgn-extract/pgn-extract.exe ./apgn ./apgn.exe ./pgn_samples/analyzed-first.pgn ./pgn_samples/analyzed-stats-first.json || true
 	@echo "Removing CMake build directory"
 	@if [ -d "${CMAKE_BUILD_DIR}" ]; then rm -rf ${CMAKE_BUILD_DIR}; fi

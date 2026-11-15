@@ -26,6 +26,8 @@ FetchContent_Declare(
   # .tar.xz rather than .7z: libarchive cannot convert the UTF-16 names stored in .7z
   # archives under a C/POSIX locale, which made configuring fail on such systems
   URL https://github.com/boostorg/boost/releases/download/boost-1.89.0/boost-1.89.0-cmake.tar.xz
+  # system headers: warnings inside Boost do not fail apgn's warnings-as-errors build of its own sources
+  SYSTEM
 )
 
 FetchContent_MakeAvailable(Boost)
@@ -35,6 +37,7 @@ FetchContent_Declare(
   GIT_REPOSITORY https://github.com/stephenberry/glaze.git
   GIT_TAG v6.0.1
   GIT_SHALLOW TRUE
+  SYSTEM
 )
 
 FetchContent_MakeAvailable(glaze)
@@ -63,14 +66,15 @@ add_executable(${PROJECT_NAME}
 )
 
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_23)
-target_include_directories(${PROJECT_NAME} PUBLIC "${Boost_SOURCE_DIR}")
+target_include_directories(${PROJECT_NAME} SYSTEM PUBLIC "${Boost_SOURCE_DIR}")
 target_compile_options(${PROJECT_NAME} PRIVATE -mtune=generic)
 target_link_libraries(${PROJECT_NAME} PRIVATE
     Boost::system Boost::filesystem Boost::process
     glaze::glaze
     -static -static-libgcc -static-libstdc++
 )
-# set_warnings_as_errors_for_own_sources(${PROJECT_NAME})
+# shadowed and unused names in apgn's own sources (src/) are errors; dependencies are left alone
+set_warnings_as_errors_for_own_sources(${PROJECT_NAME})
 
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
     target_compile_options(${PROJECT_NAME} PRIVATE -fno-omit-frame-pointer)
