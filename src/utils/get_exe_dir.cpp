@@ -2,9 +2,10 @@
 #include "logger.hpp"
 
 #include <cstdint>
-#include <cstdlib>
+#include <cstring>
 #include <filesystem>
-#include <sstream>
+#include <stdexcept>
+#include <string>
 
 #if defined(__linux__)
 #include <linux/limits.h>
@@ -12,9 +13,6 @@
 #elif defined(__APPLE__)
 #include <mach-o/dyld.h>
 #elif defined(_WIN32)
-#include <codecvt>
-#include <locale>
-#include <stdlib.h>
 #include <windows.h>
 #endif
 
@@ -33,45 +31,59 @@ std::filesystem::path default_engine_path() {
 }
 
 std::filesystem::path get_exe_dir() {
+    std::filesystem::path exe_path;
+
 #if defined(__linux__)
     char result[PATH_MAX];
-    ssize_t count = readlink("/proc/self/exe", result, PATH_MAX - 1);
+    const ssize_t count = readlink("/proc/self/exe", result, PATH_MAX - 1);
 
+    // -1 when /proc is not available (e.g. some containers): result must not be indexed with it
     if (count == -1) {
-        DEBUG_ERR("Cannot determine executable path (readlink failed)");
+        throw std::runtime_error("cannot determine the folder apgn is in: reading /proc/self/exe failed");
     }
 
-    result[count] = '\0'; // Null-terminate
-    std::filesystem::path exePath(result);
-    DEBUG_LOG("get_exe_path() return -> " + exePath.parent_path().string());
-    return exePath.parent_path();
+    result[count] = '\0';
+    exe_path      = result;
 
 #elif defined(__APPLE__)
-    uint32_t size = PATH_MAX;
-    char result[PATH_MAX];
+    // the first call only reports the size the path needs
+    uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
 
-    if (_NSGetExecutablePath(result, &size) != 0) {
-        DEBUG_ERR("Cannot determine executable path (_NSGetExecutablePath failed)");
+    std::string result(size, '\0');
+    if (_NSGetExecutablePath(result.data(), &size) != 0) {
+        throw std::runtime_error("cannot determine the folder apgn is in: _NSGetExecutablePath failed");
     }
 
-    std::filesystem::path exePath(result);
-    DEBUG_LOG("get_exe_path() return -> " + exePath.parent_path().string());
-    return exePath.parent_path();
+    result.resize(std::strlen(result.c_str()));
+    exe_path = result;
 
 #elif defined(_WIN32)
+    // GetModuleFileNameW truncates a path that does not fit and then returns the full buffer size, so the buffer
+    // grows until the path fits
     std::wstring wpath(MAX_PATH, L'\0');
-    DWORD length = GetModuleFileNameW(NULL, wpath.data(), static_cast<DWORD>(wpath.size()));
 
-    if (length == 0) {
-        DEBUG_ERR("Cannot determine executable path (GetModuleFileNameW failed)");
+    while (true) {
+        const DWORD length = GetModuleFileNameW(NULL, wpath.data(), static_cast<DWORD>(wpath.size()));
+
+        if (length == 0) {
+            throw std::runtime_error("cannot determine the folder apgn is in: GetModuleFileNameW failed");
+        }
+
+        if (length < wpath.size()) {
+            wpath.resize(length);
+            break;
+        }
+
+        wpath.resize(wpath.size() * 2);
     }
 
-    wpath.resize(length);
-    std::filesystem::path exePath(wpath);
-    DEBUG_LOG("get_exe_path() return -> " + exePath.parent_path().string());
-    return exePath.parent_path();
+    exe_path = wpath;
 
 #else
-    DEBUG_ERR("platform not supported");
+    throw std::runtime_error("cannot determine the folder apgn is in: this platform is not supported");
 #endif
+
+    DEBUG_LOG("get_exe_dir() return -> " + exe_path.parent_path().string());
+    return exe_path.parent_path();
 }
