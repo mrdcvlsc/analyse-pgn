@@ -55,14 +55,17 @@ static int run_apgn(int argc, char *argv[]) {
     std::cout << std::fixed << std::setprecision(2);
     std::cout << "analyse pgn (apgn) program starting...\n\n";
 
-    // what could not be done, over every pgn file: analysed games pgn-extract could not write, and
-    // statistics files that could not be written
+    // what could not be done, over every pgn file: games that could not be read, analysed games pgn-extract
+    // could not write, and statistics files that could not be written
+    std::size_t unread_games    = 0;
     std::size_t missing_games   = 0;
     std::size_t unwritten_stats = 0;
 
     for (const auto &pgn_file : chess_pgn_files) {
         std::cout << "loading chess games in " << pgn_file.string() << " file...\n";
-        auto chess_games = load_games(pgn_file.string());
+        auto loaded       = load_games(pgn_file.string());
+        auto &chess_games = loaded.games;
+        unread_games += loaded.unread_games;
 
         if (chess_games.empty()) {
             std::cerr << "warning: no games found in " << pgn_file.string()
@@ -95,6 +98,11 @@ static int run_apgn(int argc, char *argv[]) {
 
     // everything else is still written, but the run did not fully succeed
     bool complete = true;
+
+    if (unread_games) {
+        std::cerr << "\nerror: " << unread_games << " game(s) could not be read, see the warnings above\n";
+        complete = false;
+    }
 
     if (missing_games) {
         std::cerr << "\nerror: " << missing_games
