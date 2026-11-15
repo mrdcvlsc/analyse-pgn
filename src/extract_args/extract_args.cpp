@@ -211,7 +211,7 @@ std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]) {
             std::cout << "pgn file detected : " << pgn_file_arg << '\n';
             arg_paths.chess_pgn_files.push_back(pgn_file_arg);
         } else {
-            std::cout << "ignoring the unknown parameter '" << arguments[i] << "\n";
+            std::cout << "ignoring the unknown parameter '" << arguments[i] << "'\n";
         }
     }
 
