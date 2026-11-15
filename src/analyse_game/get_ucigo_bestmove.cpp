@@ -33,7 +33,8 @@ std::pair<std::string, std::string> get_ucigo_bestmove(process::process &uci_pro
 
         line_last = line;
 
-        if (line.find("bestmove") != std::string::npos) {
+        // only a line that starts with "bestmove" ends the search: an "info string" may mention the word too
+        if (line.rfind("bestmove", 0) == 0) {
             break;
         } else {
             line_outputs++;
