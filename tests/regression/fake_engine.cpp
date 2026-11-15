@@ -22,6 +22,8 @@
 //     info_string_after_pv   after the scored `info` line, print an
 //                            `info string` line before `bestmove`, as
 //                            real engines do (e.g. Stockfish NNUE notes).
+//     info_string_bestmove   before the scored `info` line, print an
+//                            `info string` line that mentions bestmove.
 
 #include <algorithm>
 #include <cstdlib>
@@ -103,7 +105,8 @@ int main() {
     if (mode.empty()) {
         mode = "normal";
     }
-    if (mode != "normal" && mode != "exit_on_start" && mode != "no_banner" && mode != "info_string_after_pv") {
+    if (mode != "normal" && mode != "exit_on_start" && mode != "no_banner" && mode != "info_string_after_pv" &&
+        mode != "info_string_bestmove") {
         fail("unknown FAKE_ENGINE_MODE: " + mode);
     }
     if (mode == "exit_on_start") {
@@ -151,6 +154,9 @@ int main() {
                 score = planned->second.player_score;
             }
 
+            if (mode == "info_string_bestmove") {
+                send("info string searching for the bestmove");
+            }
             send("info depth 1 seldepth 1 multipv 1 score " + uci_score(score) + " nodes 1 pv " + move);
             if (mode == "info_string_after_pv") {
                 send("info string fake engine finished searching");
