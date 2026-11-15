@@ -10,11 +10,11 @@ This program will generate an `analyzed-<original-pgn-filename>.pgn` file, and a
 
 The `analyzed-<original-pgn-filename>.pgn` will contain the following:
 
-- a per-move variation showing the engine's best move, its score and how the game would continue, whenever the move played was not the best move.
+- a per-move variation showing the engine's best move, its score and how the game would continue, whenever the move played was not the best move. apgn searches the move played and the engine's best move separately, and the searches are not always consistent: when the move played scores better than the engine's own move, it gets the best-move label and no variation is written.
 
 - per-move comment on how good or bad the move was compared to the engine's best move (list sorted by best to worst). The difference is measured in centipawns (100 centipawns = 1 pawn). The second label of a pair is used instead of the first when the position is losing, i.e. its score is below -115 (`DISADVANTAGE` or `LOSING`).
   1. **`brilliant !!!` or `accurate !!!`**
-        - `brilliant !!!` - indicates that the move is the best move (or forces mate at least as fast as the engine's best move).
+        - `brilliant !!!` - indicates that the move is the best move (or forces mate at least as fast as the engine's best move, or avoids a mate that the engine's own move walks into).
         - `accurate !!!` - the move is the best move, but the player is still in a losing position (also used for the best defence when the player is getting mated).
   2. **`excellent !!` or `accurate !!`**
         - `excellent !!` -  indicates that the move is one of the top moves (less than 10 centipawns worse than the best move).
@@ -110,7 +110,11 @@ The `analyzed-stats-<original-pgn-filename>.json` file will contain, for every g
 
 - when something goes wrong (for example a pgn file that does not exist, an invalid flag value, or a chess engine that stops responding) apgn prints `error: ...` and exits with status 1.
 
+- when pgn-extract cannot read a game in a pgn file (an illegal move in it, say), apgn shows pgn-extract's messages, names how many games could not be read, analyses the others, and exits with status 1 at the end.
+
 - when pgn-extract rejects an analysed game while writing the analysed pgn file, that game is missing from the file. apgn names how many games are missing, still writes the other games and the statistics, and exits with status 1 at the end.
+
+- when the statistics file cannot be written, apgn says so, still writes the analysed games, and exits with status 1 at the end.
 
 - only the moves of the game itself are analysed. Comments, NAGs and variations in the file are ignored, so a file apgn has already analysed can be analysed again.
 
@@ -151,7 +155,12 @@ On Linux the `Makefile` wraps the same commands: `make` (configure and build in 
 ```
 ctest --test-dir build -C Debug --output-on-failure                # every test
 ctest --test-dir build -C Debug -L regression --output-on-failure  # only the bug regression tests
+ctest --test-dir build -C Debug -L unit --output-on-failure        # only the unit tests
 ```
+
+The unit tests are in `tests/unit/unit_tests.cpp` (target `unit_tests`). They test apgn's pure functions directly, without a chess engine or pgn-extract: the move assessment (`assess_move`), the annotation text (`annotate_move`), the analysed game's text (`analysed_pgn`) and `pawns_text`.
+
+The sample analysis test (`run_apgn_sample`) analyses a copy of `pgn_samples/first.pgn` in `build/sample/`, so its output files stay out of the source tree.
 
 The regression tests are in `tests/regression/`: one `test_*.cmake` script per fixed bug, registered with CTest automatically (helpers are in `tests/regression/common.cmake`). Tests that need exact engine scores use a small scripted UCI engine, `tests/regression/fake_engine.cpp`, which CMake builds next to apgn (target `fake_engine`). Scripts named `test_posix_*.cmake` are skipped on Windows (they need `make` or POSIX locales). CI runs all of them in the "Regression tests" step.
 
