@@ -231,7 +231,8 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
     moves.pop_back(); // we're removing the new line after feeding it to the child process
 
     std::cout << "analyzing current game...\n";
-    auto start = std::chrono::high_resolution_clock::now();
+    // a steady clock: in libstdc++ high_resolution_clock is the wall clock, which can jump during a long analysis
+    auto start = std::chrono::steady_clock::now();
 
     std::array<int, 2> prev_cm_in_nmoves{0, 0};
 
@@ -498,7 +499,7 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
         moves.pop_back();
     }
 
-    auto end = std::chrono::high_resolution_clock::now();
+    auto end = std::chrono::steady_clock::now();
     std::cout << "\nanalysis done, killing " << chess_engine.string() << " child process now...\n";
     std::cout << "analysis took " << std::chrono::duration_cast<std::chrono::seconds>(end - start).count()
               << " sec(s)\n";
