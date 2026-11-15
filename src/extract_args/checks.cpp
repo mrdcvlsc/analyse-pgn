@@ -2,8 +2,7 @@
 
 #include <cctype>
 #include <cstddef>
-#include <cstdlib>
-#include <iostream>
+#include <stdexcept>
 #include <string>
 
 bool is_number(const std::string &input) {
@@ -30,15 +29,12 @@ bool is_pawn_number(const std::string &input) {
     return is_number(whole) && is_number(fraction) && fraction.size() <= 2;
 }
 
-void assert_missing_flagvalue(int index, std::size_t arg_cnt, const std::string &argument) {
+void require_flag_value(int index, std::size_t arg_cnt, const std::string &argument) {
     if (static_cast<std::size_t>(index) + 1 >= arg_cnt) {
-        std::cerr << "INVALID ARGUMENT:\n\n\tThe given flag '" << argument << "' does not have a value\n\n";
-        exit(1);
+        throw std::invalid_argument("The given flag '" + argument + "' does not have a value");
     }
 }
 
-void assert_invalid(const std::string &what, const std::string &param_flag, const std::string &value) {
-    std::cerr << "Argument Error: " << param_flag << " " << value << "\n\n\tDetected invalid " << what
-              << " given\n\tin the parameter flag " << param_flag << "\n";
-    exit(1);
+void throw_invalid_value(const std::string &what, const std::string &param_flag, const std::string &value) {
+    throw std::invalid_argument("invalid " + what + " '" + value + "' given in the flag " + param_flag);
 }

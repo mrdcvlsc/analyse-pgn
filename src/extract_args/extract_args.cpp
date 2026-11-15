@@ -36,8 +36,7 @@ static OutputMode flag_output_mode(const std::string &flag, const std::string &v
         return OutputMode::Both;
     }
 
-    assert_invalid(flag.substr(2) + " value", flag, value); // exits
-    return OutputMode::Apgn;
+    throw_invalid_value(flag.substr(2) + " value", flag, value);
 }
 
 static std::string output_mode_text(OutputMode mode) {
@@ -63,7 +62,7 @@ static std::string pawns_text(int centipawns) {
 }
 
 // converts a flag value in pawns that is_pawn_number() accepted ("0.5", "2.00") into centipawns,
-// and exits with an error when it is outside [min_centipawns, max_centipawns]
+// and throws std::invalid_argument when it is outside [min_centipawns, max_centipawns]
 static int flag_pawns(const std::string &flag, const std::string &value, int min_centipawns, int max_centipawns) {
     const auto dot = value.find('.');
 
@@ -83,16 +82,14 @@ static int flag_pawns(const std::string &flag, const std::string &value, int min
     const long long centipawns = whole * 100 + std::stoll(fraction_text);
 
     if (centipawns < min_centipawns || centipawns > max_centipawns) {
-        std::cerr << "Argument Error: " << flag << " " << value << "\n\n\tthe value of " << flag
-                  << " must be between " << pawns_text(min_centipawns) << " and " << pawns_text(max_centipawns)
-                  << " pawns\n";
-        exit(1);
+        throw std::invalid_argument(flag + " " + value + ": the value of " + flag + " must be between " +
+                                    pawns_text(min_centipawns) + " and " + pawns_text(max_centipawns) + " pawns");
     }
 
     return static_cast<int>(centipawns);
 }
 
-// converts a flag value that is_number() accepted (digits only) and exits with an error
+// converts a flag value that is_number() accepted (digits only) and throws std::invalid_argument
 // when it is outside [min, max], so nonsense values never reach the engine or overflow `int`
 static int flag_number(const std::string &flag, const std::string &value, int min, int max) {
     const auto first_digit = value.find_first_not_of('0');
@@ -102,9 +99,8 @@ static int flag_number(const std::string &flag, const std::string &value, int mi
     const long long number = (digits.size() > 10) ? static_cast<long long>(max) + 1 : std::stoll(digits);
 
     if (number < min || number > max) {
-        std::cerr << "Argument Error: " << flag << " " << value << "\n\n\tthe value of " << flag
-                  << " must be between " << min << " and " << max << "\n";
-        exit(1);
+        throw std::invalid_argument(flag + " " + value + ": the value of " + flag + " must be between " +
+                                    std::to_string(min) + " and " + std::to_string(max));
     }
 
     return static_cast<int>(number);
@@ -128,35 +124,35 @@ std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]) {
 
     for (int i = 0; i < std::ssize(arguments); i++) {
         if (arguments[i] == "--engine") {
-            assert_missing_flagvalue(i, arguments.size(), arguments[i]);
+            require_flag_value(i, arguments.size(), arguments[i]);
             if (std::filesystem::exists(arguments[++i])) {
                 chess_engine_exe = arguments[i];
             } else {
-                assert_invalid("engine value", arguments[i - 1], arguments[i]);
+                throw_invalid_value("engine value", arguments[i - 1], arguments[i]);
             }
         } else if (arguments[i] == "--threads") {
-            assert_missing_flagvalue(i, arguments.size(), arguments[i]);
+            require_flag_value(i, arguments.size(), arguments[i]);
             if (is_number(arguments[++i])) {
                 options.threads = flag_number(arguments[i - 1], arguments[i], 1, 1024);
             } else {
-                assert_invalid("threads value", arguments[i - 1], arguments[i]);
+                throw_invalid_value("threads value", arguments[i - 1], arguments[i]);
             }
         } else if (arguments[i] == "--depth") {
-            assert_missing_flagvalue(i, arguments.size(), arguments[i]);
+            require_flag_value(i, arguments.size(), arguments[i]);
             if (is_number(arguments[++i])) {
                 options.depth = flag_number(arguments[i - 1], arguments[i], 1, 100);
             } else {
-                assert_invalid("depth value", arguments[i - 1], arguments[i]);
+                throw_invalid_value("depth value", arguments[i - 1], arguments[i]);
             }
         } else if (arguments[i] == "--hash-size") {
-            assert_missing_flagvalue(i, arguments.size(), arguments[i]);
+            require_flag_value(i, arguments.size(), arguments[i]);
             if (is_number(arguments[++i])) {
                 options.hash_size = flag_number(arguments[i - 1], arguments[i], 1, 33'554'432);
             } else {
-                assert_invalid("hash-size value", arguments[i - 1], arguments[i]);
+                throw_invalid_value("hash-size value", arguments[i - 1], arguments[i]);
             }
         } else if (arguments[i] == "--player") {
-            assert_missing_flagvalue(i, arguments.size(), arguments[i]);
+            require_flag_value(i, arguments.size(), arguments[i]);
             i++;
 
             if (arguments[i] == "Both") {
@@ -169,43 +165,43 @@ std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]) {
                 options.piece = Piece::Black;
                 piece         = "Black";
             } else {
-                assert_invalid("player value", arguments[i - 1], arguments[i]);
+                throw_invalid_value("player value", arguments[i - 1], arguments[i]);
             }
         } else if (arguments[i] == "--min-loss") {
-            assert_missing_flagvalue(i, arguments.size(), arguments[i]);
+            require_flag_value(i, arguments.size(), arguments[i]);
             if (is_pawn_number(arguments[++i])) {
                 options.min_loss = flag_pawns(arguments[i - 1], arguments[i], 0, 1'000);
             } else {
-                assert_invalid("min-loss value", arguments[i - 1], arguments[i]);
+                throw_invalid_value("min-loss value", arguments[i - 1], arguments[i]);
             }
         } else if (arguments[i] == "--stop-at-score") {
-            assert_missing_flagvalue(i, arguments.size(), arguments[i]);
+            require_flag_value(i, arguments.size(), arguments[i]);
             if (is_pawn_number(arguments[++i])) {
                 options.stop_at_score = flag_pawns(arguments[i - 1], arguments[i], 1, 10'000);
             } else {
-                assert_invalid("stop-at-score value", arguments[i - 1], arguments[i]);
+                throw_invalid_value("stop-at-score value", arguments[i - 1], arguments[i]);
             }
         } else if (arguments[i] == "--move-symbols") {
-            assert_missing_flagvalue(i, arguments.size(), arguments[i]);
+            require_flag_value(i, arguments.size(), arguments[i]);
             i++;
             options.move_symbols = flag_output_mode(arguments[i - 1], arguments[i]);
         } else if (arguments[i] == "--eval-format") {
-            assert_missing_flagvalue(i, arguments.size(), arguments[i]);
+            require_flag_value(i, arguments.size(), arguments[i]);
             i++;
             options.eval_format = flag_output_mode(arguments[i - 1], arguments[i]);
         } else if (arguments[i] == "--analyse-start-on-move") {
-            assert_missing_flagvalue(i, arguments.size(), arguments[i]);
+            require_flag_value(i, arguments.size(), arguments[i]);
             if (is_number(arguments[++i])) {
                 options.start_on_move = flag_number(arguments[i - 1], arguments[i], 0, MAX_MOVE_NUMBER);
             } else {
-                assert_invalid("analyse-start-on-move value", arguments[i - 1], arguments[i]);
+                throw_invalid_value("analyse-start-on-move value", arguments[i - 1], arguments[i]);
             }
         } else if (arguments[i] == "--analyse-until-move") {
-            assert_missing_flagvalue(i, arguments.size(), arguments[i]);
+            require_flag_value(i, arguments.size(), arguments[i]);
             if (is_number(arguments[++i])) {
                 options.until_move = flag_number(arguments[i - 1], arguments[i], 1, MAX_MOVE_NUMBER);
             } else {
-                assert_invalid("analyse-until-move value", arguments[i - 1], arguments[i]);
+                throw_invalid_value("analyse-until-move value", arguments[i - 1], arguments[i]);
             }
         } else if (is_pgn_file(arguments[i])) {
             auto pgn_file_arg = std::filesystem::path(arguments[i]);
