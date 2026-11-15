@@ -34,8 +34,8 @@ write_file("${WORK_DIR}/plan.txt" [=[
 3 g8f6 cp:35 cp:30
 # 3. Qh5   white mates in 3 with this move -> 2 more after it: [%eval #2]
 4 g1f3 cp:50 mate:3
-# 3... Nf6 black mated in 2, so white #2  -> [%eval #2],     best move [%eval #1]
-5 g7g6 mate:-1 mate:-2
+# 3... Nf6 black mated in 2, so white #2  -> [%eval #2],     best move (mated in 3) [%eval #3]
+5 g7g6 mate:-3 mate:-2
 # 4. Qxf7# white mated in 2               -> [%eval #-2]
 6 a2a4 cp:20 mate:-2
 ]=])
@@ -64,7 +64,7 @@ assert_contains("${analysed}" "excellent !!" "--eval-format only changes the sco
 # the best-move variation carries a tag of its own
 assert_matches("${analysed}" "\\(1\\.[ \n]+d4[ \n]+{[ \n]*\\[%eval[ \n]+0\\.30\\][ \n]+was[ \n]+the[ \n]+best[ \n]+move,"
     "the best move's score is a tag too")
-assert_matches("${analysed}" "\\(3\\.\\.\\.[ \n]+g6[ \n]+{[ \n]*\\[%eval[ \n]+#1\\]" "a mate score in a variation")
+assert_matches("${analysed}" "\\(3\\.\\.\\.[ \n]+g6[ \n]+{[ \n]*\\[%eval[ \n]+#3\\]" "a mate score in a variation")
 
 # ---- apgn mode (and no flag at all) keep today's output ----
 

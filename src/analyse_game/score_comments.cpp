@@ -95,7 +95,14 @@ std::string score_comments(int cp_pmvbmv_dif, int cp_pmv, int cp_bmv, int cm_pmv
             }
         }
     } else {
-        if (cm_bmv > 0 && cm_pmv == 0 && cp_pmv >= 0) {
+        if (cm_bmv < 0) {
+            // the engine's best move gets mated, the player's move does not: it is better than the engine's line
+            if (!losing_position) {
+                comment = " " + comments::winning::BRILLIANT.second;
+            } else {
+                comment = " " + comments::losing::ACCURATE_3.second; // the best defence
+            }
+        } else if (cm_bmv > 0 && cm_pmv == 0 && cp_pmv >= 0) {
             // player is about to checkmate the opponent but failed to, yet player is still winning
             comment = " " + comments::winning::MISSED.second;
         } else if (cm_bmv > 0 && (cp_pmv < 0 || cm_pmv < 0)) {

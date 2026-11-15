@@ -92,6 +92,20 @@ static std::string score_text(int centipawns, int mate_in_moves) {
                                           : (" CP:" + std::to_string(centipawns));
 }
 
+// a search score as one comparable number, from the moving player's point of view: giving mate beats any
+// centipawn score (sooner is better), being mated is worse than any centipawn score (later is better)
+static int comparable_score(int centipawns, int mate_in_moves) {
+    const int mate_score = 100'000;
+
+    if (mate_in_moves > 0) {
+        return mate_score - mate_in_moves;
+    } else if (mate_in_moves < 0) {
+        return -mate_score - mate_in_moves;
+    }
+
+    return centipawns;
+}
+
 // pgn-extract writes promotions as "b7a8Q", uci engines use (and answer with) a lowercase piece: "b7a8q".
 static std::string to_uci_move(std::string move) {
     if (move.size() == 5) {
@@ -385,7 +399,12 @@ std::string analyse_game(ChessGame &chess_game, const std::string &chess_engine,
                 chess_game.player_move_centipawn[i] = mv_player_cp;
                 chess_game.best_move_centipawn[i]   = mv_best_cp;
 
-                if (move != mv_best) {
+                // the engine's move is shown as the alternative, unless the move played scored better: the two
+                // searches are separate, so the engine's own line can turn out worse (even into a mate)
+                const bool engine_move_is_better_or_equal =
+                    comparable_score(mv_best_cp, mv_best_cm) >= comparable_score(mv_player_cp, mv_player_cm);
+
+                if (move != mv_best && engine_move_is_better_or_equal) {
                     std::string best_text;
 
                     if (opts.eval_format != OutputMode::Apgn) {
