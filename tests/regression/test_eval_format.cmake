@@ -123,8 +123,9 @@ assert_equal("${result}" "0" "apgn should succeed with both std modes")
 assert_not_contains("${output}" "Unknown" "pgn-extract must accept the output")
 
 read_file(analysed "${WORK_DIR}/analyzed-mates_standard.pgn")
-assert_matches("${analysed}" "Qxf7#[ \n]+\\$[0-9]+[ \n]+\\$[0-9]+[ \n]+\\(4\\.[ \n]+a4[ \n]+{[ \n]*\\[%eval[ \n]+0\\.20\\][ \n]*}"
-    "4. Qxf7#: its NAGs, no comment, then its variation")
+# the engine's 4. a4 (+0.20) is worse than the mate played, so it is not shown as an alternative
+assert_matches("${analysed}" "Qxf7#[ \n]+\\$[0-9]+[ \n]+\\$[0-9]+[ \n]+1-0"
+    "4. Qxf7#: its NAGs, and no comment and no variation")
 assert_matches("${analysed}" "\\(3\\.[ \n]+Nf3[ \n]*\\)" "the variation of a best move that delivers mate has no comment")
 assert_not_matches("${analysed}" "{[ \n]*}" "no empty comments")
 
