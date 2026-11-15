@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../analyse_game/analyse_game.hpp"
+#include "../analyse_game/options.hpp"
 #include "../utils/logger.hpp"
 
 #include <filesystem>

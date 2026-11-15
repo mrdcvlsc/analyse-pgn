@@ -49,14 +49,17 @@ add_executable(${PROJECT_NAME}
     ${CMAKE_SOURCE_DIR}/src/extract_args/extract_args.cpp
     ${CMAKE_SOURCE_DIR}/src/extract_args/get_defaults.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/analyse_game.cpp
-    ${CMAKE_SOURCE_DIR}/src/analyse_game/get_ucigo_bestmove.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/uci_engine.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/assess_move.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/annotate_move.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/analysed_pgn.cpp
     ${CMAKE_SOURCE_DIR}/src/load_games/load_games.cpp
     ${CMAKE_SOURCE_DIR}/src/save_games/save_games.cpp
     ${CMAKE_SOURCE_DIR}/src/generate_stats/generate_stats.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/process_utils.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/get_exe_dir.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/logger.cpp
+    ${CMAKE_SOURCE_DIR}/src/utils/pawns_text.cpp
 )
 
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_23)
@@ -112,6 +115,23 @@ add_executable(fake_engine ${CMAKE_SOURCE_DIR}/tests/regression/fake_engine.cpp)
 target_compile_features(fake_engine PRIVATE cxx_std_17)
 # linked like apgn, so it starts on Windows without the MinGW runtime DLLs on PATH
 target_link_libraries(fake_engine PRIVATE -static -static-libgcc -static-libstdc++)
+
+# ---- unit tests ---------------------------------------------------------------
+# apgn's pure functions (move assessment, annotation text, analysed game text)
+# tested directly, without a chess engine or pgn-extract. Labelled "unit".
+
+add_executable(unit_tests
+    ${CMAKE_SOURCE_DIR}/tests/unit/unit_tests.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/assess_move.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/annotate_move.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/analysed_pgn.cpp
+    ${CMAKE_SOURCE_DIR}/src/utils/pawns_text.cpp
+)
+target_compile_features(unit_tests PRIVATE cxx_std_23)
+target_link_libraries(unit_tests PRIVATE -static -static-libgcc -static-libstdc++)
+
+add_test(NAME unit_tests COMMAND unit_tests)
+set_tests_properties(unit_tests PROPERTIES LABELS unit)
 
 file(GLOB APGN_REGRESSION_TESTS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/regression/test_*.cmake)
 

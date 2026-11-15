@@ -3,6 +3,7 @@
 #include "get_defaults.hpp"
 
 #include "../utils/get_exe_dir.hpp"
+#include "../utils/pawns_text.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -52,14 +53,6 @@ static std::string output_mode_text(OutputMode mode) {
 
 // the longest possible legal chess game is under 9,000 moves
 static const int MAX_MOVE_NUMBER = 10'000;
-
-// "0.50" for 50 centipawns, for messages about flags whose value is given in pawns
-static std::string pawns_text(int centipawns) {
-    const auto whole     = centipawns / 100;
-    const auto remainder = centipawns % 100;
-
-    return std::to_string(whole) + "." + ((remainder < 10) ? "0" : "") + std::to_string(remainder);
-}
 
 // converts a flag value in pawns that is_pawn_number() accepted ("0.5", "2.00") into centipawns,
 // and throws std::invalid_argument when it is outside [min_centipawns, max_centipawns]

@@ -90,7 +90,7 @@ LoadedGames load_games(const std::string &filename) {
 
     if (exit_code) {
         throw std::runtime_error("pgn-extract returned exit code " + std::to_string(exit_code) +
-                                 " in 'load_games' function, possible error occured, apgn program discontinued");
+                                 " while reading '" + filename + "', the games in it could not be loaded");
     }
 
     std::cout << "conversion of '" + filename + "' file to long-algebraic notation done!\n";
