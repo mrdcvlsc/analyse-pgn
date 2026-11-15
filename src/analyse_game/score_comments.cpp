@@ -108,7 +108,8 @@ std::string score_comments(int cp_pmvbmv_dif, int cp_pmv, int cp_bmv, int cm_pmv
         } else if (cm_bmv > 0 && (cp_pmv < 0 || cm_pmv < 0)) {
             // player is about to checkmate the opponent but failed to, then player is about to get checkmated
             comment = " " + comments::losing::BLUNDER.second;
-        } else if (cp_pmvbmv_dif == 0) {
+        } else if (cp_pmvbmv_dif >= 0) {
+            // as good as the engine's best move, or better: the two searches are separate and not deterministic
             if (!losing_position) {
                 comment = " " + comments::winning::BRILLIANT.second; // found the best move and is winning
             } else {
