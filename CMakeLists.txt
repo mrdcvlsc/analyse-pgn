@@ -86,8 +86,12 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 
 enable_testing()
 
+# the sample game is analysed in a copy inside the build directory, so the analysed pgn and the statistics it
+# writes next to it (analyzed-first.pgn, analyzed-stats-first.json) do not end up in the source tree
+file(COPY ${CMAKE_SOURCE_DIR}/pgn_samples/first.pgn DESTINATION ${CMAKE_BINARY_DIR}/sample)
+
 add_test(NAME run_apgn_sample
-  COMMAND $<TARGET_FILE:${PROJECT_NAME}> --player Black --threads 1 ${CMAKE_SOURCE_DIR}/pgn_samples/first.pgn --depth 4 --hash-size 200
+  COMMAND $<TARGET_FILE:${PROJECT_NAME}> --player Black --threads 1 ${CMAKE_BINARY_DIR}/sample/first.pgn --depth 4 --hash-size 200
 )
 
 get_filename_component(CXX_COMPILER_NAME ${CMAKE_CXX_COMPILER} NAME_WE)

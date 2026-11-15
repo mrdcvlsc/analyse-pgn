@@ -1,6 +1,7 @@
+# written by the run_apgn_sample test, which analyses a copy of pgn_samples/first.pgn in the build directory
 set(files
-  pgn_samples/analyzed-first.pgn
-  pgn_samples/analyzed-stats-first.json
+  build/sample/analyzed-first.pgn
+  build/sample/analyzed-stats-first.json
 )
 
 set(missing)
@@ -18,5 +19,5 @@ endforeach()
 if(missing)
   message(FATAL_ERROR "One or more files are missing or empty: ${missing}")
 else()
-  message(STATUS "All expected pgn_samples files present and non-empty")
+  message(STATUS "All expected sample analysis files present and non-empty")
 endif()
