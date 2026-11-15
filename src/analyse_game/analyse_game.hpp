@@ -13,6 +13,7 @@
 #include <boost/process/process.hpp>
 #include <boost/system/detail/error_code.hpp>
 
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <utility>
@@ -49,7 +50,7 @@ struct UciOptions {
     OutputMode eval_format;  // how to write the score of a move (--eval-format)
 };
 
-std::string analyse_game(ChessGame &chess_game, const std::string &chess_engine, const UciOptions &opts);
+std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &chess_engine, const UciOptions &opts);
 
 // returns the `bestmove` line of a uci `go` command and the last `info` line that has a score.
 std::pair<std::string, std::string> get_ucigo_bestmove(process::process &uci_process,

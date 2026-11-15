@@ -18,7 +18,21 @@
 #include <windows.h>
 #endif
 
-std::string get_exe_dir() {
+#if defined(_WIN32)
+static const char *const EXE_SUFFIX = ".exe";
+#else
+static const char *const EXE_SUFFIX = "";
+#endif
+
+std::filesystem::path pgn_extract_path() {
+    return get_exe_dir() / "bin" / "pgn-extract" / (std::string("pgn-extract") + EXE_SUFFIX);
+}
+
+std::filesystem::path default_engine_path() {
+    return get_exe_dir() / "bin" / "engines" / (std::string("stockfish") + EXE_SUFFIX);
+}
+
+std::filesystem::path get_exe_dir() {
 #if defined(__linux__)
     char result[PATH_MAX];
     ssize_t count = readlink("/proc/self/exe", result, PATH_MAX - 1);
@@ -30,7 +44,7 @@ std::string get_exe_dir() {
     result[count] = '\0'; // Null-terminate
     std::filesystem::path exePath(result);
     DEBUG_LOG("get_exe_path() return -> " + exePath.parent_path().string());
-    return exePath.parent_path().string();
+    return exePath.parent_path();
 
 #elif defined(__APPLE__)
     uint32_t size = PATH_MAX;
@@ -42,7 +56,7 @@ std::string get_exe_dir() {
 
     std::filesystem::path exePath(result);
     DEBUG_LOG("get_exe_path() return -> " + exePath.parent_path().string());
-    return exePath.parent_path().string();
+    return exePath.parent_path();
 
 #elif defined(_WIN32)
     std::wstring wpath(MAX_PATH, L'\0');
@@ -55,7 +69,7 @@ std::string get_exe_dir() {
     wpath.resize(length);
     std::filesystem::path exePath(wpath);
     DEBUG_LOG("get_exe_path() return -> " + exePath.parent_path().string());
-    return exePath.parent_path().string();
+    return exePath.parent_path();
 
 #else
     DEBUG_ERR("platform not supported");

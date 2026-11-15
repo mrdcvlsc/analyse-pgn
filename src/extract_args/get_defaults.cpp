@@ -5,16 +5,9 @@
 
 namespace fs = std::filesystem;
 
-std::pair<std::string, UciOptions> get_defaults() {
+std::pair<std::filesystem::path, UciOptions> get_defaults() {
 
-    auto chess_engine = (fs::path(get_exe_dir()) / "bin" / "engines" /
-#if defined(_WIN32)
-                         "stockfish.exe"
-#else
-                         "stockfish"
-#endif
-        )
-                            .string();
+    const auto chess_engine = default_engine_path();
 
     auto thread_cnt     = std::thread::hardware_concurrency();
     auto threads_to_use = static_cast<int>(static_cast<float>(thread_cnt) * 0.75f);

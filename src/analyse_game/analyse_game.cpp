@@ -115,7 +115,7 @@ static std::string to_uci_move(std::string move) {
     return move;
 }
 
-std::string analyse_game(ChessGame &chess_game, const std::string &chess_engine, const UciOptions &opts) {
+std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &chess_engine, const UciOptions &opts) {
 
     // spawn chess uci engine child process
 
@@ -123,7 +123,7 @@ std::string analyse_game(ChessGame &chess_game, const std::string &chess_engine,
     asio::readable_pipe pipe_stdout{ctx};
     asio::writable_pipe pipe_stdin{ctx};
 
-    auto uci_process = process::process(ctx.get_executor(), chess_engine, {},
+    auto uci_process = process::process(ctx.get_executor(), to_process_path(chess_engine), {},
         process::process_stdio{pipe_stdin, pipe_stdout, {}});
 
     error_code ec;
@@ -134,7 +134,7 @@ std::string analyse_game(ChessGame &chess_game, const std::string &chess_engine,
     // nothing until its first command (uci does not require a banner), so apgn does not wait for one: any
     // banner is read and skipped by the wait for "uciok" below.
 
-    std::cout << "running " << chess_engine << "...\n";
+    std::cout << "running " << chess_engine.string() << "...\n";
 
     std::string init_uci = "uci\n";
     DEBUG_LOG(">>> send: " + init_uci);
@@ -499,7 +499,7 @@ std::string analyse_game(ChessGame &chess_game, const std::string &chess_engine,
     }
 
     auto end = std::chrono::high_resolution_clock::now();
-    std::cout << "\nanalysis done, killing " << chess_engine << " child process now...\n";
+    std::cout << "\nanalysis done, killing " << chess_engine.string() << " child process now...\n";
     std::cout << "analysis took " << std::chrono::duration_cast<std::chrono::seconds>(end - start).count()
               << " sec(s)\n";
 
@@ -526,7 +526,7 @@ std::string analyse_game(ChessGame &chess_game, const std::string &chess_engine,
     ctx.run_for(std::chrono::seconds(5));
 
     if (!engine_exited) {
-        std::cout << "warning: " << chess_engine << " did not exit after 'quit', stopping it\n";
+        std::cout << "warning: " << chess_engine.string() << " did not exit after 'quit', stopping it\n";
         error_code terminate_ec;
         uci_process.terminate(terminate_ec);
         ctx.run(); // completes the pending wait

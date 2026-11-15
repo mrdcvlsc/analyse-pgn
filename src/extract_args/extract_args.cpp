@@ -219,7 +219,7 @@ std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]) {
 
     std::cout << "\n================= flag values ================\n";
 
-    std::cout << "\nengine                 : " << chess_engine_exe
+    std::cout << "\nengine                 : " << chess_engine_exe.string()
               << "\nthreads                : " << options.threads << "\ndepth                  : " << options.depth
               << "\nhash size              : " << options.hash_size << "\nplayer to analyse      : " << piece
               << "\nstart analysis on move : " << options.start_on_move

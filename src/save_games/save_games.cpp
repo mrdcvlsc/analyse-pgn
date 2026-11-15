@@ -50,14 +50,7 @@ std::size_t save_games(
     asio::io_context ctx;
     asio::writable_pipe pipe_stdin{ctx};
 
-    auto exe_pgn_extract = (fs::path(get_exe_dir()) / "bin" / "pgn-extract" /
-#if defined(_WIN32)
-                            "pgn-extract.exe"
-#else
-                            "pgn-extract"
-#endif
-        )
-                               .string();
+    const auto exe_pgn_extract = to_process_path(pgn_extract_path());
 
     DEBUG_LOG("CONVERTING UCI NOTATION TO PGN: " + long_algebraic_notation_games);
 

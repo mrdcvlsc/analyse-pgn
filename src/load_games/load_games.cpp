@@ -64,14 +64,7 @@ LoadedGames load_games(const std::string &filename) {
     asio::io_context ctx;
     asio::readable_pipe pipe_stdout{ctx};
 
-    auto pgn_extract = (fs::path(get_exe_dir()) / "bin" / "pgn-extract" /
-#if defined(_WIN32)
-                        "pgn-extract.exe"
-#else
-                        "pgn-extract"
-#endif
-        )
-                           .string();
+    const auto pgn_extract = to_process_path(pgn_extract_path());
 
     std::cout << "converting '" + filename + "' file to long-algebraic notation...\n";
 
