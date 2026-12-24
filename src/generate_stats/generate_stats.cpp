@@ -2,16 +2,26 @@
 
 #include "../analyse_game/assess_move.hpp"
 #include "../utils/logger.hpp"
+#include "../utils/messages.hpp"
+#include "tag_text.hpp"
 
 #include <glaze/glaze.hpp>
 
 #include <array>
 #include <fstream>
-#include <glaze/json/prettify.hpp>
 #include <limits>
 #include <string>
 #include <utility>
 #include <vector>
+
+namespace {
+
+// JSON does not allow control characters in text, glaze only escapes them when asked to
+struct StatsJson : glz::opts {
+    bool escape_control_characters = true;
+};
+
+} // namespace
 
 bool generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat_file) {
     JsonStats json_stats;
@@ -30,7 +40,7 @@ bool generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat
         GameStats game_stats;
 
         for (const auto &[tag, value] : chess_game.tags) {
-            game_stats.tags.push_back(std::make_pair(tag, value));
+            game_stats.tags.emplace_back(tag, tag_text(value));
         }
 
         std::vector<PlayerStats> player_stats;
@@ -90,15 +100,18 @@ bool generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat
         }
     }
 
-    std::string final_json = "";
-    glz::prettify_json(glz::write_json(json_stats).value_or("error"), final_json);
+    std::string json;
+    if (const auto error = glz::write<StatsJson{{.prettify = true}}>(json_stats, json)) {
+        warn("unable to write the statistics as JSON: " + glz::format_error(error, json));
+        return false;
+    }
 
     std::ofstream output_file(stat_file);
-    output_file << final_json;
+    output_file << json;
     output_file.close();
 
     if (!output_file) {
-        std::cerr << "warning: unable to write the statistics file '" << stat_file << "'\n";
+        warn("unable to write the statistics file '" + printable(stat_file) + "'");
         return false;
     }
 

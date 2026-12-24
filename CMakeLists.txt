@@ -61,6 +61,7 @@ add_executable(${PROJECT_NAME}
     ${CMAKE_SOURCE_DIR}/src/load_games/parse_games.cpp
     ${CMAKE_SOURCE_DIR}/src/save_games/save_games.cpp
     ${CMAKE_SOURCE_DIR}/src/generate_stats/generate_stats.cpp
+    ${CMAKE_SOURCE_DIR}/src/generate_stats/tag_text.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/process_utils.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/get_exe_dir.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/logger.cpp
