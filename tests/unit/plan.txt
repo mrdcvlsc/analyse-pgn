@@ -1,0 +1,2 @@
+# what fake_engine answers in the unit tests, see tests/regression/fake_engine.cpp
+0 e2e4 cp:30 cp:30

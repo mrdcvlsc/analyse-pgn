@@ -51,8 +51,8 @@ bool game_is_decided(const SearchScore &played, int stop_at_score_cp, bool white
 
 } // namespace
 
-std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &chess_engine, const UciOptions &opts) {
-    UciEngine engine(chess_engine, opts.hash_size_mb, opts.threads);
+std::string analyse_game(ChessGame &chess_game, UciEngine &engine, const UciOptions &opts) {
+    engine.new_game();
 
     // a game can start from a custom position (SetUp/FEN tags), possibly with black to move first
     std::string start_position = "startpos";
@@ -67,10 +67,9 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
         }
     }
 
-    // the moves played so far are appended to this command and sent before each search
+    // the moves played so far are appended to this command, it is sent for every search
     std::string position = "position " + start_position + " moves";
     position.reserve(position.size() + chess_game.moves.size() * 6);
-    engine.set_position(position);
 
     std::cout << "analysing current game...\n";
     // a steady clock: in libstdc++ high_resolution_clock is the wall clock, which can jump during a long analysis
@@ -96,8 +95,8 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
                               (opts.player_filter == Side::Both || opts.player_filter == moving_side);
 
         if (analysed) {
-            const auto best   = engine.search(opts.depth);
-            const auto played = (move == best.best_move) ? best.score : engine.search(opts.depth, move).score;
+            const auto best   = engine.search(position, opts.depth);
+            const auto played = (move == best.best_move) ? best.score : engine.search(position, opts.depth, move).score;
 
             const auto assessed = assessment::assess_move(played.centipawns - best.score.centipawns,
                 played.centipawns, played.mate_in_moves, best.score.mate_in_moves);
@@ -133,15 +132,12 @@ std::string analyse_game(ChessGame &chess_game, const std::filesystem::path &che
         }
 
         position += " " + move;
-        engine.set_position(position);
     }
 
     const auto end = std::chrono::steady_clock::now();
-    std::cout << "\nanalysis done, stopping " << chess_engine.string() << "...\n";
+    std::cout << "\nanalysis done\n";
     std::cout << "analysis took " << std::chrono::duration_cast<std::chrono::seconds>(end - start).count()
               << " sec(s)\n";
-
-    engine.quit();
 
     std::cout << "adding comments...\n";
     auto analysed = analysed_pgn(chess_game);

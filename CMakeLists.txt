@@ -54,6 +54,7 @@ add_library(apgn_core STATIC
     ${CMAKE_SOURCE_DIR}/src/extract_args/get_defaults.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/analyse_game.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/uci_engine.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/uci_lines.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/assess_move.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/annotate_move.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/analysed_pgn.cpp
@@ -146,7 +147,7 @@ target_link_libraries(fake_engine PRIVATE -static -static-libgcc -static-libstdc
 add_executable(unit_tests ${CMAKE_SOURCE_DIR}/tests/unit/unit_tests.cpp)
 target_link_libraries(unit_tests PRIVATE apgn_core)
 
-add_test(NAME unit_tests COMMAND unit_tests $<TARGET_FILE:fake_engine>)
+add_test(NAME unit_tests COMMAND unit_tests $<TARGET_FILE:fake_engine> ${CMAKE_SOURCE_DIR}/tests/unit/plan.txt)
 set_tests_properties(unit_tests PROPERTIES LABELS unit)
 
 file(GLOB APGN_REGRESSION_TESTS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/regression/test_*.cmake)

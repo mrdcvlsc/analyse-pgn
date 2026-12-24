@@ -1,14 +1,22 @@
-// Unit tests for apgn's pure functions: they need no chess engine and no
-// pgn-extract, so they test the move assessment, the annotation text and the
-// analysed game's text directly. Built by CMake as `unit_tests`; it exits with
-// status 1 and names every failed check.
+// Unit tests: apgn's functions called directly, without pgn-extract. The engine
+// wrapper is tested with fake_engine, whose path is the only argument. Built by
+// CMake as `unit_tests`; it exits with status 1 and names every failed check.
 
 #include "../../src/analyse_game/analysed_pgn.hpp"
 #include "../../src/analyse_game/annotate_move.hpp"
 #include "../../src/analyse_game/assess_move.hpp"
+#include "../../src/analyse_game/uci_engine.hpp"
+#include "../../src/analyse_game/uci_lines.hpp"
+#include "../../src/generate_stats/tag_text.hpp"
+#include "../../src/load_games/parse_games.hpp"
+#include "../../src/utils/messages.hpp"
 #include "../../src/utils/pawns_text.hpp"
 
+#include <chrono>
+#include <cstdlib>
+#include <exception>
 #include <iostream>
+#include <sstream>
 #include <string>
 
 namespace {
@@ -109,9 +117,110 @@ void test_pawns_text() {
     check_equal(pawns_text(-1130, true), "-11.30", "a negative score with its sign");
 }
 
+void test_parse_games() {
+    std::istringstream pgn("[Event \"No result\"]\r\n\r\ne2e4 0-0\r\n\r\n"
+                           "[Event \"Two lines\"]\n[White \"The \\\"A\\\" player\"]\n\ne2e4 e7e5\ng1f3 1/2-1/2\n\n"
+                           "[Event \"Cut off\"]\n\ne2e4\n");
+    const auto games = parse_games(pgn);
+
+    check(games.size() == 1, "only the game with a result is read");
+    if (games.size() == 1) {
+        check_equal(games[0].tags.at(0).second, "Two lines", "the tags of a game");
+        check_equal(games[0].tags.at(1).second, "The \\\"A\\\" player", "a tag keeps its escaped quotes");
+        check(games[0].moves.size() == 4, "the moves of both lines, and the result");
+    }
+
+    const auto report = parse_report({"Processing a.pgn", "Missing result.", "A - B x y z ", "A - B x y z ",
+        "C - D x y z ", "Missing result.", "E - F x y z ", "2 games matched out of 3."});
+    check(report.games_without_result.size() == 2, "the games without a result");
+    check(report.games_in_file == 4, "a cut-off last game is counted too");
+}
+
+void test_uci_lines() {
+    check_equal(parse_bestmove("bestmove e7e8q ponder a2a3"), "e7e8q", "the best move, a promotion");
+    check_equal(parse_bestmove("info string bestmove e2e4"), "", "an info string is not an answer");
+
+    const auto score = parse_score("info depth 3 multipv 1 score mate -2 nodes 5 pv e2e4");
+    check(score && score->mate_in_moves == -2 && score->centipawns == 0, "a mate score");
+    check(!parse_score("info string score cp 12"), "an info string has no score");
+    check(!parse_score("info depth 3 currmove e2e4"), "an info line without a score");
+
+    bool thrown = false;
+    try {
+        parse_score("info depth 3 score cp none");
+    } catch (const std::exception &) {
+        thrown = true;
+    }
+    check(thrown, "a score that is not a number is an error");
+
+    check_equal(continuation_after("info multipv 1 pv e2e4 e7e5 g1f3", "e2e4"), "e7e5 g1f3", "the moves after the best one");
+
+    const auto hash = parse_option("option name Hash type spin default 16 min 1 max 131072");
+    check(hash && hash->name == "Hash" && hash->max == 131072, "a number option");
+    const auto button = parse_option("option name Clear Hash type button");
+    check(button && button->name == "Clear Hash" && !button->max, "a name of two words, without a maximum");
+    check(!parse_option("id name Fake"), "a line that lists no option");
+}
+
+void set_environment(const char *name, const char *value) {
+#if defined(_WIN32)
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+// an engine that says nothing for this long has to answer `isready`
+const auto SHORT_SILENCE = std::chrono::milliseconds(200);
+
+void test_uci_engine(const std::string &fake_engine, const std::string &plan_file) {
+    set_environment("FAKE_ENGINE_PLAN", plan_file.c_str());
+
+    set_environment("FAKE_ENGINE_MODE", "slow_search");
+    {
+        UciEngine engine(fake_engine, 16, 1, SHORT_SILENCE);
+        engine.new_game();
+        const auto result = engine.search("position startpos moves", 1);
+        check_equal(result.best_move, "e2e4", "a search that takes long is waited for");
+        engine.new_game();
+        check(engine.search("position startpos moves", 1).score.centipawns == 30, "and the engine stays usable");
+        engine.quit();
+    }
+
+    set_environment("FAKE_ENGINE_MODE", "silent_search");
+    std::string error;
+    try {
+        UciEngine engine(fake_engine, 16, 1, SHORT_SILENCE);
+        engine.new_game();
+        engine.search("position startpos moves", 1);
+    } catch (const std::exception &caught) {
+        error = caught.what();
+    }
+    check(error.find("the chess engine stopped responding") != std::string::npos,
+        "an engine that hangs is an error, got: " + error);
+
+    set_environment("FAKE_ENGINE_MODE", "normal");
+}
+
+void test_text() {
+    check_equal(tag_text("The \\\"Open\\\" \\\\"), "The \"Open\" \\", "pgn escapes");
+    check_equal(tag_text("Jos\xe9"), "Jos\xc3\xa9", "Latin-1 becomes UTF-8");
+    check_equal(tag_text("Jos\xc3\xa9"), "Jos\xc3\xa9", "UTF-8 stays as it is");
+    check_equal(printable(std::string("a\x1b[2Jb\xc2\x9b\tc\xc3\xa9")), "a?[2Jb?\tc\xc3\xa9", "control characters");
+}
+
 } // namespace
 
-int main() {
+int main(int argc, char *argv[]) {
+    if (argc != 3) {
+        std::cerr << "usage: unit_tests <fake_engine executable> <plan file>\n";
+        return 2;
+    }
+
+    test_parse_games();
+    test_uci_lines();
+    test_uci_engine(argv[1], argv[2]);
+    test_text();
     test_assess_move();
     test_annotate_move();
     test_analysed_pgn();

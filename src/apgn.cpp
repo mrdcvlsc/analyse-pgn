@@ -66,6 +66,9 @@ static int run_apgn(int argc, char *argv[]) {
     std::size_t missing_games   = 0;
     std::size_t unwritten_stats = 0;
 
+    // one engine for every game: starting one, and clearing its hash table, takes time
+    UciEngine engine(chess_engine_exe, options.hash_size_mb, options.threads);
+
     for (const auto &pgn_file : chess_pgn_files) {
         std::cout << "loading chess games in " << printable(pgn_file) << " file...\n";
         auto loaded       = load_games(pgn_file);
@@ -82,7 +85,7 @@ static int run_apgn(int argc, char *argv[]) {
 
         std::string analysed_games = "";
         for (auto &chess_game : chess_games) {
-            analysed_games += analyse_game(chess_game, chess_engine_exe, options) + '\n';
+            analysed_games += analyse_game(chess_game, engine, options) + '\n';
         }
 
         std::cout << '\n';
@@ -100,6 +103,8 @@ static int run_apgn(int argc, char *argv[]) {
             unwritten_stats++;
         }
     }
+
+    engine.quit();
 
     // everything else is still written, but the run did not fully succeed
     bool complete = true;
