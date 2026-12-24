@@ -40,12 +40,13 @@ static std::size_t count_games(const std::string &filename) {
 }
 
 std::size_t save_games(
-    const std::string &output_filename, const std::string &long_algebraic_notation_games, std::size_t game_count) {
+    const std::filesystem::path &output_file, const std::string &long_algebraic_notation_games, std::size_t game_count) {
+    const auto output_filename = output_file.string();
+
     std::cout << "saving analysed pgn file : " << output_filename << '\n';
 
     namespace asio    = boost::asio;
     namespace process = boost::process;
-    namespace fs      = std::filesystem;
 
     asio::io_context ctx;
     asio::writable_pipe pipe_stdin{ctx};
@@ -57,7 +58,7 @@ std::size_t save_games(
     std::cout << "converting long algebraic notation games to pgn...\n";
 
     auto child_process = process::process(ctx.get_executor(), exe_pgn_extract,
-        {"-WsanPNBRQK", "--output", output_filename}, process::process_stdio{pipe_stdin, {}, {}});
+        {"-WsanPNBRQK", "--output", to_file_argument(output_file)}, process::process_stdio{pipe_stdin, {}, {}});
 
     boost::system::error_code ec;
 

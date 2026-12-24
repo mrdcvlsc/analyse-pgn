@@ -9,6 +9,11 @@ boost::filesystem::path to_process_path(const std::filesystem::path &path) {
     return boost::filesystem::path(path.native());
 }
 
+std::string to_file_argument(const std::filesystem::path &path) {
+    const auto text = path.string();
+    return (text.rfind('-', 0) == 0) ? "./" + text : text;
+}
+
 void check_for_error(const std::string &msg, process::process &child_process, const error_code &ec) {
     if (ec) {
         // end-of-file means the child process closed its output (it exited or crashed), that is an error too.

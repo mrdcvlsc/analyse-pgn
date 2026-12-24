@@ -66,7 +66,7 @@ static int run_apgn(int argc, char *argv[]) {
 
     for (const auto &pgn_file : chess_pgn_files) {
         std::cout << "loading chess games in " << pgn_file.string() << " file...\n";
-        auto loaded       = load_games(pgn_file.string());
+        auto loaded       = load_games(pgn_file);
         auto &chess_games = loaded.games;
         unread_games += loaded.unread_games;
 
@@ -85,7 +85,7 @@ static int run_apgn(int argc, char *argv[]) {
 
         std::cout << '\n';
 
-        auto analysed_pgn_file = (pgn_file.parent_path() / ("analyzed-" + pgn_file.filename().string())).string();
+        const auto analysed_pgn_file = pgn_file.parent_path() / ("analyzed-" + pgn_file.filename().string());
         missing_games += save_games(analysed_pgn_file, analysed_games, chess_games.size());
 
         std::cout << '\n';

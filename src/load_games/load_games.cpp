@@ -46,7 +46,8 @@ static ExtractReport show_messages(const std::filesystem::path &log_path) {
     return parse_report(message_lines);
 }
 
-LoadedGames load_games(const std::string &filename) {
+LoadedGames load_games(const std::filesystem::path &pgn_file) {
+    const auto filename = pgn_file.string();
     std::cout << "reading pgn file : " << filename << '\n';
 
     namespace asio    = boost::asio;
@@ -66,11 +67,13 @@ LoadedGames load_games(const std::string &filename) {
     const auto log_path =
         fs::temp_directory_path() / ("apgn-pgn-extract-" + std::to_string(std::random_device{}()) + ".log");
 
+    // pgn-extract gets no standard input, so it can never wait for apgn's own
     auto child_process = process::process(ctx.get_executor(), pgn_extract,
         // only the moves of the game itself: an annotated game's comments, NAGs and variations (apgn's own
         // output has all three) would otherwise be read as moves
-        {"-Wlalg", "--nocomments", "--nonags", "--novars", "--nomovenumbers", "--nochecks", filename},
-        process::process_stdio{{}, pipe_stdout, to_process_path(log_path)});
+        {"-Wlalg", "--nocomments", "--nonags", "--novars", "--nomovenumbers", "--nochecks",
+            to_file_argument(pgn_file)},
+        process::process_stdio{nullptr, pipe_stdout, to_process_path(log_path)});
 
     std::string std_output;
     boost::system::error_code ec;
