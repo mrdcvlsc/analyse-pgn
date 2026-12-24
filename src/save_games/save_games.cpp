@@ -3,6 +3,7 @@
 #include "../utils/get_exe_dir.hpp"
 #include "../utils/logger.hpp"
 #include "../utils/messages.hpp"
+#include "../utils/output_file.hpp"
 #include "../utils/pgn_extract_log.hpp"
 #include "../utils/process_utils.hpp"
 
@@ -38,6 +39,7 @@ std::size_t save_games(
     std::cout << "converting the analysed games to pgn...\n";
     DEBUG_LOG("ANALYSED GAMES: " + long_algebraic_games);
 
+    OutputFile output(output_file);
     const PgnExtractLog log;
 
     asio::io_context ctx;
@@ -46,7 +48,7 @@ std::size_t save_games(
     // with --output nothing goes to its standard output. it must not inherit apgn's: windows cannot start a program that
     // is given one handle twice, and a program that starts apgn may have used one for both output and errors.
     process::process pgn_extract(ctx.get_executor(), to_process_path(pgn_extract_path()),
-        {"-WsanPNBRQK", "--output", to_file_argument(output_file)},
+        {"-WsanPNBRQK", "--output", to_file_argument(output.temporary_path())},
         process::process_stdio{pipe_stdin, nullptr, to_process_path(log.path())});
 
     error_code write_ec;
@@ -67,8 +69,13 @@ std::size_t save_games(
     }
 
     // pgn-extract leaves out a game it cannot read (an illegal move in it) and still exits with 0
-    const auto saved_count   = count_games(output_file);
+    const auto saved_count   = count_games(output.temporary_path());
     const auto missing_count = (saved_count < game_count) ? game_count - saved_count : 0;
+
+    // without a single game the file of an earlier run is better than an empty one
+    if (saved_count > 0) {
+        output.commit();
+    }
 
     if (missing_count) {
         warn("pgn-extract rejected " + std::to_string(missing_count) + " of the " + std::to_string(game_count) +

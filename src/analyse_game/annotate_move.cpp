@@ -10,7 +10,7 @@ namespace {
 // mate the moving player gives has one move fewer left after the move. a move that delivers mate gets no tag,
 // since the game is over.
 std::string eval_tag(const SearchScore &score, bool white_to_move) {
-    const int white_view = white_to_move ? 1 : -1;
+    const int white_view_sign = white_to_move ? 1 : -1;
 
     if (!score.centipawns && score.mate_in_moves) {
         // a mate against the moving player is still that many moves away after the move
@@ -20,10 +20,10 @@ std::string eval_tag(const SearchScore &score, bool white_to_move) {
             return "";
         }
 
-        return " [%eval #" + std::to_string(moves_left * white_view) + "]";
+        return " [%eval #" + std::to_string(moves_left * white_view_sign) + "]";
     }
 
-    return " [%eval " + pawns_text(score.centipawns * white_view) + "]";
+    return " [%eval " + pawns_text(score.centipawns * white_view_sign) + "]";
 }
 
 // apgn's own score text, from the moving player's point of view: " CP:25", or " MATE_IN:3" for a forced mate

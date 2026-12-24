@@ -2,8 +2,5 @@
 
 #include "extract_args.hpp"
 
-#include <filesystem>
-#include <utility>
-
-// the default chess engine and the default analysis options
-std::pair<std::filesystem::path, UciOptions> get_defaults();
+// the values used for everything that is not given on the command line
+Arguments get_defaults();

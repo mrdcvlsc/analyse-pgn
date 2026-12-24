@@ -66,13 +66,14 @@ std::vector<ChessGame> parse_games(std::istream &pgn) {
         std::string word;
 
         while (words >> word) {
-            game.moves.push_back(word);
-
             if (is_result(word)) {
+                game.result = word;
                 games.push_back(std::move(game));
                 game = ChessGame();
                 break;
             }
+
+            game.moves.push_back(word);
         }
     }
 
@@ -110,10 +111,9 @@ ExtractReport parse_report(const std::vector<std::string> &message_lines) {
 
 void remove_games_without_result(std::vector<ChessGame> &games, const ExtractReport &report) {
     for (const auto &description : report.games_without_result) {
-        // only the result is left of the moves; a game that was won by forfeit looks the same, but it is not in the
-        // report
+        // a game that was won by forfeit has no moves either, but it is not in the report
         const auto found = std::find_if(games.begin(), games.end(), [&](const ChessGame &game) {
-            return game.moves.size() == 1 && description_of(game) == description;
+            return game.moves.empty() && description_of(game) == description;
         });
 
         if (found != games.end()) {

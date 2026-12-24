@@ -1,30 +1,21 @@
 #include "analysed_pgn.hpp"
 
-#include <iterator>
+#include <cstddef>
 
-std::string analysed_pgn(const ChessGame &chess_game) {
+std::string analysed_pgn(const ChessGame &game, const GameAnalysis &analysis) {
     std::string text;
-    text.reserve(chess_game.moves.size() * 5 + chess_game.tags.size() * 15 + chess_game.annotations.size() * 30);
 
-    for (const auto &[key, value] : chess_game.tags) {
-        text += "[ " + key + " \"" + value + "\" ]\n";
+    for (const auto &[tag, value] : game.tags) {
+        text += "[ " + tag + " \"" + value + "\" ]\n";
     }
 
-    text.push_back('\n');
+    text += '\n';
 
-    // the last element of `moves` is the game result ("1-0", "*", ...); only the moves before it can be annotated.
-    // a move without an annotation (e.g. skipped by --analyse-start-on-move) still needs a separator.
-    for (int i = 0; i < std::ssize(chess_game.moves); i++) {
-        text.append(chess_game.moves[i]);
-
-        const auto annotation = chess_game.annotations.find(i);
-        if (annotation != chess_game.annotations.end()) {
-            text.append(annotation->second);
-        } else {
-            text.push_back(' ');
-        }
+    for (std::size_t ply = 0; ply < game.moves.size(); ply++) {
+        // a move without an annotation (e.g. skipped by --analyse-start-on-move) still needs a separator
+        const auto &annotation = analysis.annotations.at(ply);
+        text += game.moves[ply] + (annotation.empty() ? " " : annotation);
     }
 
-    text.push_back('\n');
-    return text;
+    return text + game.result + '\n';
 }

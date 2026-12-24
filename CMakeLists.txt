@@ -52,6 +52,8 @@ add_library(apgn_core STATIC
     ${CMAKE_SOURCE_DIR}/src/extract_args/checks.cpp
     ${CMAKE_SOURCE_DIR}/src/extract_args/extract_args.cpp
     ${CMAKE_SOURCE_DIR}/src/extract_args/get_defaults.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_files/analyse_files.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_files/game_analyser.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/analyse_game.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/uci_engine.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/uci_lines.cpp
@@ -61,12 +63,13 @@ add_library(apgn_core STATIC
     ${CMAKE_SOURCE_DIR}/src/load_games/load_games.cpp
     ${CMAKE_SOURCE_DIR}/src/load_games/parse_games.cpp
     ${CMAKE_SOURCE_DIR}/src/save_games/save_games.cpp
-    ${CMAKE_SOURCE_DIR}/src/generate_stats/generate_stats.cpp
+    ${CMAKE_SOURCE_DIR}/src/generate_stats/game_stats.cpp
     ${CMAKE_SOURCE_DIR}/src/generate_stats/tag_text.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/process_utils.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/get_exe_dir.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/logger.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/messages.cpp
+    ${CMAKE_SOURCE_DIR}/src/utils/output_file.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/pgn_extract_log.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/pawns_text.cpp
 )

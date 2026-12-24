@@ -1,11 +1,16 @@
 #pragma once
 
-#include "../chess_games.hpp"
+#include "../chess_game.hpp"
+#include "game_analysis.hpp"
 #include "options.hpp"
-#include "uci_engine.hpp"
+#include "search_result.hpp"
 
+#include <functional>
 #include <string>
 
-// analyses `chess_game` with `engine`: fills in its annotations and statistics, and returns the
-// analysed game as text for save_games()
-std::string analyse_game(ChessGame &chess_game, UciEngine &engine, const UciOptions &opts);
+// searches the position of a uci `position` command, only the move `search_move` when it is not empty. it is a chess
+// engine in apgn itself (see UciEngine::search), and can be anything else in a test.
+using Search = std::function<SearchResult(const std::string &position_command, const std::string &search_move)>;
+
+// analyses the moves of `game` that `options` asks for, and prints the progress
+GameAnalysis analyse_game(const ChessGame &game, const Search &search, const AnalysisOptions &options);

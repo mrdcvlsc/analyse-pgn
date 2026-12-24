@@ -2,7 +2,7 @@
 #include "checks.hpp"
 #include "get_defaults.hpp"
 
-#include "../utils/get_exe_dir.hpp"
+#include "../utils/messages.hpp"
 #include "../utils/pawns_text.hpp"
 
 #include <algorithm>
@@ -99,13 +99,10 @@ static int flag_number(const std::string &flag, const std::string &value, int mi
     return static_cast<int>(number);
 }
 
-std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]) {
-
-    auto default_values   = get_defaults();
-    auto chess_engine_exe = default_values.first;
-    auto options          = default_values.second;
-
-    auto arg_paths = ArgPaths{};
+Arguments extract_args(int argc, char *argv[]) {
+    Arguments parsed       = get_defaults();
+    auto &chess_engine_exe = parsed.chess_engine_exe;
+    auto &options          = parsed.options;
 
     std::vector<std::string> arguments;
 
@@ -126,7 +123,7 @@ std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]) {
         } else if (arguments[i] == "--threads") {
             require_flag_value(i, arguments.size(), arguments[i]);
             if (is_number(arguments[++i])) {
-                options.threads = flag_number(arguments[i - 1], arguments[i], 1, 1024);
+                options.thread_count = flag_number(arguments[i - 1], arguments[i], 1, 1024);
             } else {
                 throw_invalid_value("threads value", arguments[i - 1], arguments[i]);
             }
@@ -198,19 +195,21 @@ std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]) {
             }
         } else if (is_pgn_file(arguments[i])) {
             auto pgn_file_arg = std::filesystem::path(arguments[i]);
-            std::cout << "pgn file detected : " << pgn_file_arg << '\n';
-            arg_paths.chess_pgn_files.push_back(pgn_file_arg);
+            if (!std::filesystem::exists(pgn_file_arg)) {
+                throw std::invalid_argument("the pgn file '" + printable(pgn_file_arg) + "' does not exist");
+            }
+
+            std::cout << "pgn file detected : " << printable(pgn_file_arg) << '\n';
+            parsed.pgn_files.push_back(pgn_file_arg);
         } else {
             std::cout << "ignoring the unknown parameter '" << arguments[i] << "'\n";
         }
     }
 
-    arg_paths.chess_engine_exe = chess_engine_exe;
-
     std::cout << "\n================= flag values ================\n";
 
     std::cout << "\nengine                 : " << chess_engine_exe.string()
-              << "\nthreads                : " << options.threads << "\ndepth                  : " << options.depth
+              << "\nthreads                : " << options.thread_count << "\ndepth                  : " << options.depth
               << "\nhash size              : " << options.hash_size_mb
               << "\nplayer to analyse      : " << player_text
               << "\nstart analysis on move : " << options.start_on_move
@@ -227,18 +226,18 @@ std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]) {
                      "      analysis might take longer...\n\n";
     }
 
-    if (arg_paths.chess_pgn_files.size() == 0) {
+    if (parsed.pgn_files.empty()) {
         throw std::invalid_argument("no pgn files detected to analyse, early exit");
     } else {
         std::cout << "\n============ pgn files to analyse ============\n";
 
         int number = 1;
-        for (const auto &pgn_files : arg_paths.chess_pgn_files) {
-            std::cout << number++ << ".) " << pgn_files.string() << '\n';
+        for (const auto &pgn_file : parsed.pgn_files) {
+            std::cout << number++ << ".) " << printable(pgn_file) << '\n';
         }
     }
 
     std::cout << "\n==============================================\n";
 
-    return std::make_pair(arg_paths, options);
+    return parsed;
 }

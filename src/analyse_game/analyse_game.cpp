@@ -1,16 +1,14 @@
 #include "analyse_game.hpp"
 
-#include "analysed_pgn.hpp"
 #include "annotate_move.hpp"
 #include "assess_move.hpp"
-#include "uci_engine.hpp"
 
 #include "../utils/logger.hpp"
 #include "../utils/pawns_text.hpp"
 
 #include <algorithm>
 #include <cctype>
-#include <chrono>
+#include <cstddef>
 #include <cstdlib>
 #include <iostream>
 #include <iterator>
@@ -18,6 +16,29 @@
 #include <string>
 
 namespace {
+
+// where a game starts: a custom position (SetUp/FEN tags) can have black to move first
+struct StartPosition {
+    std::string uci_text = "startpos"; // as in a uci `position` command
+    Side side_to_move    = Side::White;
+};
+
+StartPosition start_position(const ChessGame &game) {
+    StartPosition start;
+
+    for (const auto &[tag, value] : game.tags) {
+        if (tag == "FEN") {
+            std::istringstream fen_fields(value);
+            std::string piece_placement, side_to_move;
+            fen_fields >> piece_placement >> side_to_move;
+
+            start.uci_text     = "fen " + value;
+            start.side_to_move = (side_to_move == "b") ? Side::Black : Side::White;
+        }
+    }
+
+    return start;
+}
 
 // pgn-extract writes promotions as "b7a8Q", uci engines use (and answer with) a lowercase piece: "b7a8q".
 std::string to_uci_move(std::string move) {
@@ -49,99 +70,75 @@ bool game_is_decided(const SearchScore &played, int stop_at_score_cp, bool white
     return false;
 }
 
+// --min-loss: a move that is less than `min_loss_cp` centipawns worse than the engine's best move is left
+// unannotated. a move involving a forced mate is always annotated, because a centipawn loss is not meaningful for it.
+bool is_worth_annotating(const SearchScore &played, const SearchScore &best, int min_loss_cp) {
+    const bool mate_involved = played.mate_in_moves != 0 || best.mate_in_moves != 0;
+
+    return min_loss_cp <= 0 || mate_involved || best.centipawns - played.centipawns >= min_loss_cp;
+}
+
 } // namespace
 
-std::string analyse_game(ChessGame &chess_game, UciEngine &engine, const UciOptions &opts) {
-    engine.new_game();
+GameAnalysis analyse_game(const ChessGame &game, const Search &search, const AnalysisOptions &options) {
+    GameAnalysis analysis;
+    analysis.annotations.resize(game.moves.size());
 
-    // a game can start from a custom position (SetUp/FEN tags), possibly with black to move first
-    std::string start_position = "startpos";
-    for (const auto &[tag, value] : chess_game.tags) {
-        if (tag == "FEN") {
-            start_position = "fen " + value;
-
-            std::istringstream fen_fields(value);
-            std::string piece_placement, side_to_move;
-            fen_fields >> piece_placement >> side_to_move;
-            chess_game.first_player = (side_to_move == "b") ? 1 : 0;
-        }
-    }
+    const auto start         = start_position(game);
+    const int first_side_ply = (start.side_to_move == Side::White) ? 0 : 1; // plies are counted from white's move 1
 
     // the moves played so far are appended to this command, it is sent for every search
-    std::string position = "position " + start_position + " moves";
-    position.reserve(position.size() + chess_game.moves.size() * 6);
-
-    std::cout << "analysing current game...\n";
-    // a steady clock: in libstdc++ high_resolution_clock is the wall clock, which can jump during a long analysis
-    const auto start = std::chrono::steady_clock::now();
-
-    // the last element of `moves` is the game result; std::ssize keeps the count signed, so an empty list cannot
-    // wrap around to a huge size
-    const auto move_count = std::ssize(chess_game.moves) - 1;
+    std::string position_command = "position " + start.uci_text + " moves";
+    position_command.reserve(position_command.size() + game.moves.size() * 6);
 
     // start_on_move and until_move are move numbers (start_on_move 0 and 1 both mean "from the first move"), and
     // each move is two plies
-    const int first_analysed_ply = std::max(0, opts.start_on_move - 1) * 2;
+    const int first_analysed_ply = std::max(0, options.start_on_move - 1) * 2;
+    const int end_ply = static_cast<int>(std::min<std::ptrdiff_t>(std::ssize(game.moves), options.until_move * 2));
 
-    for (int i = 0; i < move_count && i < opts.until_move * 2; i++) {
-        std::cout << "\r" << static_cast<float>(i) / static_cast<float>(move_count) * 100.f << "%...";
+    for (int ply = 0; ply < end_ply; ply++) {
+        std::cout << "\r" << 100.0 * ply / static_cast<double>(game.moves.size()) << "%...";
 
-        const int player         = (i + chess_game.first_player) % 2; // 0 = white, 1 = black
-        const auto moving_side   = static_cast<Side>(player);
-        const bool white_to_move = moving_side == Side::White;
-        const auto move          = to_uci_move(chess_game.moves[i]);
+        const auto side          = static_cast<Side>((ply + first_side_ply) % 2);
+        const bool white_to_move = side == Side::White;
+        const auto move          = to_uci_move(game.moves[ply]);
 
-        const bool analysed = i >= first_analysed_ply &&
-                              (opts.player_filter == Side::Both || opts.player_filter == moving_side);
+        const bool should_analyse =
+            ply >= first_analysed_ply && (options.player_filter == Side::Both || options.player_filter == side);
 
-        if (analysed) {
-            const auto best   = engine.search(position, opts.depth);
-            const auto played = (move == best.best_move) ? best.score : engine.search(position, opts.depth, move).score;
-
-            const auto assessed = assessment::assess_move(played.centipawns - best.score.centipawns,
-                played.centipawns, played.mate_in_moves, best.score.mate_in_moves);
+        if (should_analyse) {
+            const auto best     = search(position_command, "");
+            const auto played   = (move == best.best_move) ? best.score : search(position_command, move).score;
+            const auto assessed = assessment::assess_move(played, best.score);
 
             DEBUG_LOG("move " + move + ": " + std::to_string(played.centipawns) + " cp / mate " +
                       std::to_string(played.mate_in_moves) + ", best " + best.best_move + ": " +
                       std::to_string(best.score.centipawns) + " cp / mate " +
                       std::to_string(best.score.mate_in_moves));
 
-            chess_game.label_counts.at(player)[assessed.label]++;
-            chess_game.player_move_centipawn[i] = played.centipawns;
-            chess_game.best_move_centipawn[i]   = best.score.centipawns;
+            // the statistics count every analysed move, also one that --min-loss leaves unannotated
+            auto &player = analysis.players.at(white_to_move ? 0 : 1);
+            player.label_counts[assessed.label]++;
+            player.centipawns.push_back(played.centipawns);
 
-            // --min-loss: a move that is less than `min_loss_cp` centipawns worse than the engine's best move is
-            // left unannotated. a move involving a forced mate is always annotated, because a centipawn loss is
-            // not meaningful for it. the statistics count the move either way.
-            const bool mate_involved = (played.mate_in_moves != 0) || (best.score.mate_in_moves != 0);
-            const int centipawn_loss = best.score.centipawns - played.centipawns;
-
-            if (opts.min_loss_cp <= 0 || mate_involved || centipawn_loss >= opts.min_loss_cp) {
-                const MoveAnalysis analysis{move, played, best, assessed, white_to_move};
-                chess_game.annotations[i] = annotate_move(analysis, opts.move_symbols, opts.eval_format);
+            if (is_worth_annotating(played, best.score, options.min_loss_cp)) {
+                analysis.annotations[ply] = annotate_move(
+                    {move, played, best, assessed, white_to_move}, options.move_symbols, options.eval_format);
             }
 
             // --stop-at-score: the game is decided, stop analysing the rest of it. the remaining moves stay in the
             // output without an annotation, and the next game in the file is analysed as usual.
-            const int move_number = (i + chess_game.first_player) / 2 + 1;
+            const int move_number = (ply + first_side_ply) / 2 + 1;
 
-            if (opts.stop_at_score_cp > 0 &&
-                game_is_decided(played, opts.stop_at_score_cp, white_to_move, move_number)) {
+            if (options.stop_at_score_cp > 0 &&
+                game_is_decided(played, options.stop_at_score_cp, white_to_move, move_number)) {
                 break;
             }
         }
 
-        position += " " + move;
+        position_command += " " + move;
     }
 
-    const auto end = std::chrono::steady_clock::now();
-    std::cout << "\nanalysis done\n";
-    std::cout << "analysis took " << std::chrono::duration_cast<std::chrono::seconds>(end - start).count()
-              << " sec(s)\n";
-
-    std::cout << "adding comments...\n";
-    auto analysed = analysed_pgn(chess_game);
-    std::cout << "analysis of current game done!\n\n";
-
-    return analysed;
+    std::cout << '\n';
+    return analysis;
 }

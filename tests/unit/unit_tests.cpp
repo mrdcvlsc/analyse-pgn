@@ -2,22 +2,27 @@
 // wrapper is tested with fake_engine, whose path is the only argument. Built by
 // CMake as `unit_tests`; it exits with status 1 and names every failed check.
 
+#include "../../src/analyse_game/analyse_game.hpp"
 #include "../../src/analyse_game/analysed_pgn.hpp"
 #include "../../src/analyse_game/annotate_move.hpp"
 #include "../../src/analyse_game/assess_move.hpp"
 #include "../../src/analyse_game/uci_engine.hpp"
 #include "../../src/analyse_game/uci_lines.hpp"
+#include "../../src/generate_stats/game_stats.hpp"
 #include "../../src/generate_stats/tag_text.hpp"
 #include "../../src/load_games/parse_games.hpp"
 #include "../../src/utils/messages.hpp"
+#include "../../src/utils/output_file.hpp"
 #include "../../src/utils/pawns_text.hpp"
 
 #include <chrono>
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -40,40 +45,40 @@ void check_equal(const std::string &actual, const std::string &expected, const s
 using assessment::Label;
 using assessment::Status;
 
-Label label_of(int player_minus_best_cp, int player_cp, int player_mate_in = 0, int best_mate_in = 0) {
-    return assessment::assess_move(player_minus_best_cp, player_cp, player_mate_in, best_mate_in).label;
+// the label of a move that scores `played_cp`, `played_minus_best_cp` more than the best move
+Label label_of(int played_minus_best_cp, int played_cp, int played_mate_in = 0, int best_mate_in = 0) {
+    return assessment::assess_move({played_cp, played_mate_in}, {played_cp - played_minus_best_cp, best_mate_in}).label;
 }
 
 void test_assess_move() {
     check(label_of(0, 30) == Label::Brilliant, "the best move in a level game is brilliant !!!");
-    check(label_of(0, -200) == Label::Accurate3, "the best move in a losing game is accurate !!!");
+    check(label_of(0, -200) == Label::AccurateBest, "the best move in a losing game is accurate !!!");
     check(label_of(10, 40) == Label::Brilliant, "a move that scores above the engine's best is the best move");
     check(label_of(-5, 25) == Label::Excellent, "5 centipawns worse is excellent !!");
     check(label_of(-50, 0) == Label::Inaccurate, "50 centipawns worse is inaccurate ?");
-    check(label_of(-180, 20) == Label::Mistake3, "180 centipawns worse is mistake ???");
+    check(label_of(-180, 20) == Label::BigMistake, "180 centipawns worse is mistake ???");
     check(label_of(-300, -100) == Label::Blunder, "300 centipawns worse into a lost game is a blunder");
     check(label_of(-300, 200) == Label::Missed, "300 centipawns worse but still winning is a missed win");
-    check(label_of(-300, -300, 0, -3) == Label::Accurate3, "avoiding the engine's mating line while losing (#19)");
+    check(label_of(-300, -300, 0, -3) == Label::AccurateBest, "avoiding the engine's mating line while losing (#19)");
     check(label_of(20, 20, 0, -3) == Label::Brilliant, "avoiding the engine's mating line in a level game (#19)");
     check(label_of(0, 0, 3, 3) == Label::Brilliant, "mating as fast as the engine");
     check(label_of(0, 0, 4, 2) == Label::Missed, "mating slower than the engine");
     check(label_of(0, 0, -2, 0) == Label::Blunder, "allowing a mate the engine's move did not");
 
-    check(assessment::assess_move(0, 151, 0, 0).status == Status::Winning, "+1.51 is winning");
-    check(assessment::assess_move(0, 116, 0, 0).status == Status::Advantage, "+1.16 is an advantage");
-    check(assessment::assess_move(0, 115, 0, 0).status == Status::Uncertain, "+1.15 is uncertain");
-    check(assessment::assess_move(0, 0, -1, 0).status == Status::Losing, "being mated is losing");
+    check(assessment::assess_move({151, 0}, {151, 0}).status == Status::Winning, "+1.51 is winning");
+    check(assessment::assess_move({116, 0}, {116, 0}).status == Status::Advantage, "+1.16 is an advantage");
+    check(assessment::assess_move({115, 0}, {115, 0}).status == Status::Uncertain, "+1.15 is uncertain");
+    check(assessment::assess_move({0, -1}, {0, 0}).status == Status::Losing, "being mated is losing");
 
-    check_equal(assessment::info(Label::Mistake3).text, "mistake ???", "the mistake ??? label text");
-    check(assessment::info(Label::Mistake3).weight == 0.05, "mistake ??? has its own accuracy weight");
-    check(assessment::info(Label::Mistake2).weight == 0.10, "mistake ?? has its own accuracy weight");
+    check_equal(assessment::info(Label::BigMistake).text, "mistake ???", "the mistake ??? label text");
+    check(assessment::info(Label::BigMistake).weight == 0.05, "mistake ??? has its own accuracy weight");
+    check(assessment::info(Label::Mistake).weight == 0.10, "mistake ?? has its own accuracy weight");
     check_equal(assessment::position_nag(Status::Losing, false), "$18", "black losing is $18 (+-) for white");
 }
 
 MoveAnalysis analysis(const std::string &played, SearchScore played_score, const std::string &best_move,
     SearchScore best_score, bool white_to_move) {
-    const auto assessed = assessment::assess_move(played_score.centipawns - best_score.centipawns,
-        played_score.centipawns, played_score.mate_in_moves, best_score.mate_in_moves);
+    const auto assessed = assessment::assess_move(played_score, best_score);
 
     return {played, played_score, SearchResult{best_move, "d7d5", best_score}, assessed, white_to_move};
 }
@@ -101,12 +106,12 @@ void test_annotate_move() {
 }
 
 void test_analysed_pgn() {
-    ChessGame game;
-    game.tags           = {{"Event", "Test"}, {"Result", "1-0"}};
-    game.moves          = {"e2e4", "e7e5", "1-0"};
-    game.annotations[0] = " { brilliant !!! UNCERTAIN CP:30 } ";
+    const ChessGame game{{{"Event", "Test"}, {"Result", "1-0"}}, {"e2e4", "e7e5"}, "1-0"};
+    GameAnalysis analysis;
+    analysis.annotations = {" { brilliant !!! UNCERTAIN CP:30 } ", ""};
 
-    check_equal(analysed_pgn(game), "[ Event \"Test\" ]\n[ Result \"1-0\" ]\n\ne2e4 { brilliant !!! UNCERTAIN CP:30 } e7e5 1-0 \n",
+    check_equal(analysed_pgn(game, analysis),
+        "[ Event \"Test\" ]\n[ Result \"1-0\" ]\n\ne2e4 { brilliant !!! UNCERTAIN CP:30 } e7e5 1-0\n",
         "tags, then each move with its annotation or a separator, then the result");
 }
 
@@ -115,6 +120,44 @@ void test_pawns_text() {
     check_equal(pawns_text(-5), "-0.05", "a small negative score");
     check_equal(pawns_text(214, true), "+2.14", "a positive score with its sign");
     check_equal(pawns_text(-1130, true), "-11.30", "a negative score with its sign");
+}
+
+void test_analyse_game() {
+    const ChessGame game{{{"White", "A"}}, {"e2e4", "a7b8Q", "g1f3"}, "*"};
+
+    // answers with "a2a3" as the best move of every position, 0.50 better than the move played
+    std::vector<std::string> searches;
+    const Search search = [&](const std::string &position_command, const std::string &search_move) {
+        searches.push_back(position_command + " | " + search_move);
+        return search_move.empty() ? SearchResult{"a2a3", "", {60, 0}} : SearchResult{search_move, "", {10, 0}};
+    };
+
+    AnalysisOptions options;
+    options.player_filter = Side::Black;
+    const auto black      = analyse_game(game, search, options);
+
+    check(searches.size() == 2, "only black's move is searched, once for the best move and once for the move played");
+    check_equal(searches.at(0), "position startpos moves e2e4 | ", "the position before the move");
+    check_equal(searches.at(1), "position startpos moves e2e4 | a7b8q", "a promotion as uci engines write it");
+    check(black.players[0].centipawns.empty(), "white has no analysed moves");
+    check(black.players[1].centipawns == std::vector<int>{10}, "the score of black's move");
+    check(black.players[1].label_counts.at(Label::Inaccurate) == 1, "the label of black's move");
+    check(black.annotations.at(0).empty() && !black.annotations.at(1).empty(), "only black's move is annotated");
+
+    const auto stats = game_stats(game, black);
+    check(stats.player_stats.size() == 1 && stats.player_stats[0].player_color == "black",
+        "the statistics leave out a player without analysed moves");
+    check(stats.player_stats.at(0).accuracy == 0.15, "the accuracy is the average weight of the labels");
+
+    options             = {};
+    options.min_loss_cp = 51;
+    const auto all      = analyse_game(game, search, options);
+    check(all.annotations.at(0).empty() && all.annotations.at(2).empty(), "a loss below --min-loss is not annotated");
+    check(all.players[0].centipawns.size() == 2, "but it is counted");
+
+    options                  = {};
+    options.stop_at_score_cp = 10;
+    check(analyse_game(game, search, options).players[1].centipawns.empty(), "the analysis stops at --stop-at-score");
 }
 
 void test_parse_games() {
@@ -127,7 +170,8 @@ void test_parse_games() {
     if (games.size() == 1) {
         check_equal(games[0].tags.at(0).second, "Two lines", "the tags of a game");
         check_equal(games[0].tags.at(1).second, "The \\\"A\\\" player", "a tag keeps its escaped quotes");
-        check(games[0].moves.size() == 4, "the moves of both lines, and the result");
+        check(games[0].moves.size() == 3, "the moves of both lines");
+        check_equal(games[0].result, "1/2-1/2", "the result");
     }
 
     const auto report = parse_report({"Processing a.pgn", "Missing result.", "A - B x y z ", "A - B x y z ",
@@ -202,6 +246,27 @@ void test_uci_engine(const std::string &fake_engine, const std::string &plan_fil
     set_environment("FAKE_ENGINE_MODE", "normal");
 }
 
+void test_output_files() {
+    const auto folder = std::filesystem::temp_directory_path() / "apgn-unit-tests-missing-folder";
+
+    // the folder disappeared after apgn checked it
+    bool thrown = false;
+    try {
+        save_stats(FileStats{}, folder / "stats.json");
+    } catch (const std::exception &) {
+        thrown = true;
+    }
+    check(thrown, "statistics that cannot be written are an error");
+
+    thrown = false;
+    try {
+        require_writable(folder / "stats.json");
+    } catch (const std::exception &) {
+        thrown = true;
+    }
+    check(thrown, "a file in a folder that does not exist is not writable");
+}
+
 void test_text() {
     check_equal(tag_text("The \\\"Open\\\" \\\\"), "The \"Open\" \\", "pgn escapes");
     check_equal(tag_text("Jos\xe9"), "Jos\xc3\xa9", "Latin-1 becomes UTF-8");
@@ -217,9 +282,11 @@ int main(int argc, char *argv[]) {
         return 2;
     }
 
+    test_analyse_game();
     test_parse_games();
     test_uci_lines();
     test_uci_engine(argv[1], argv[2]);
+    test_output_files();
     test_text();
     test_assess_move();
     test_annotate_move();

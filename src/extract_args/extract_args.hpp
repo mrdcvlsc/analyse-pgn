@@ -1,15 +1,15 @@
 #pragma once
 
 #include "../analyse_game/options.hpp"
-#include "../utils/logger.hpp"
 
 #include <filesystem>
-#include <utility>
 #include <vector>
 
-struct ArgPaths {
+struct Arguments {
     std::filesystem::path chess_engine_exe;
-    std::vector<std::filesystem::path> chess_pgn_files;
+    std::vector<std::filesystem::path> pgn_files;
+    AnalysisOptions options;
 };
 
-std::pair<ArgPaths, UciOptions> extract_args(int argc, char *argv[]);
+// reads the command line and prints the values that are used. throws std::invalid_argument when something in it is wrong.
+Arguments extract_args(int argc, char *argv[]);
