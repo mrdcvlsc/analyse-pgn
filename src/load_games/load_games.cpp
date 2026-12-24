@@ -2,6 +2,7 @@
 #include "../utils/get_exe_dir.hpp"
 #include "../utils/logger.hpp"
 #include "../utils/process_utils.hpp"
+#include "parse_games.hpp"
 
 #include <boost/asio/buffer.hpp>
 #include <boost/asio/error.hpp>
@@ -13,7 +14,6 @@
 #include <boost/process/v2/stdio.hpp>
 #include <boost/system/error_code.hpp>
 
-#include <cstddef>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -23,12 +23,12 @@
 #include <stdexcept>
 #include <string>
 #include <system_error>
-#include <utility>
+#include <vector>
 
-// shows pgn-extract's diagnostics (they were written to `log_path` instead of the console), deletes the file, and
-// returns how many games pgn-extract read: its summary line is "N game(s) matched out of M." and M is the count
-static std::size_t show_diagnostics(const std::filesystem::path &log_path) {
-    std::size_t games_in_file = 0;
+// shows pgn-extract's messages (they were written to `log_path` instead of the console), deletes the file, and
+// returns what they say about the games
+static ExtractReport show_messages(const std::filesystem::path &log_path) {
+    std::vector<std::string> message_lines;
 
     {
         std::ifstream log_file(log_path);
@@ -36,22 +36,14 @@ static std::size_t show_diagnostics(const std::filesystem::path &log_path) {
 
         while (std::getline(log_file, line)) {
             std::cerr << line << '\n';
-
-            std::istringstream words(line);
-            std::size_t matched = 0, processed = 0;
-            std::string game_word, matched_word, out_word, of_word;
-
-            if (words >> matched >> game_word >> matched_word >> out_word >> of_word >> processed &&
-                matched_word == "matched" && out_word == "out" && of_word == "of") {
-                games_in_file = processed;
-            }
+            message_lines.push_back(line);
         }
     }
 
     std::error_code remove_ec;
     std::filesystem::remove(log_path, remove_ec);
 
-    return games_in_file;
+    return parse_report(message_lines);
 }
 
 LoadedGames load_games(const std::string &filename) {
@@ -86,7 +78,7 @@ LoadedGames load_games(const std::string &filename) {
     asio::read(pipe_stdout, asio::dynamic_buffer(std_output), ec);
 
     int exit_code = child_process.wait();
-    const auto games_in_file = show_diagnostics(log_path);
+    const auto report = show_messages(log_path);
 
     if (exit_code) {
         throw std::runtime_error("pgn-extract returned exit code " + std::to_string(exit_code) +
@@ -105,74 +97,19 @@ LoadedGames load_games(const std::string &filename) {
     DEBUG_LOG(std_output + '\n');
     DEBUG_LOG("-----eof-----\n");
 
-    std::vector<ChessGame> games;
-    ChessGame curr_game;
-
     std::istringstream process_output(std_output);
-    std::string line;
-
-    bool in_headers = false, in_moves = false;
-    auto npos = std::string::npos;
-
-    while (std::getline(process_output, line)) {
-        if (line.empty()) {
-            continue;
-        }
-
-        if (line.front() == '[' && !in_headers && !in_moves) {
-            curr_game  = ChessGame();
-            in_headers = true;
-        }
-
-        if (in_headers && line.front() == '[') {
-            auto tag_end   = line.find(' ');
-            auto val_start = line.find('"');
-            auto val_end   = line.rfind('"');
-
-            if (tag_end != npos && val_start != npos && val_end != npos && val_end > val_start) {
-                std::string tag = line.substr(1, tag_end - 1);
-                std::string val = line.substr(val_start + 1, val_end - val_start - 1);
-                curr_game.tags.push_back(std::make_pair(tag, val));
-            }
-
-            continue;
-        }
-
-        if (in_headers && !in_moves && line.front() != '[') {
-            in_headers = false;
-            in_moves   = true;
-        }
-
-        if (in_moves) {
-            std::istringstream line_of_moves(line);
-            std::string move;
-
-            while (line_of_moves >> move) {
-                if (move.find('.') != npos) {
-                    continue;
-                }
-
-                curr_game.moves.push_back(move);
-
-                if (move == "1-0" || move == "0-1" || move == "1/2-1/2" || move == "*") {
-                    in_headers = in_moves = false;
-                    games.push_back(curr_game);
-                    curr_game = ChessGame();
-                    break;
-                }
-            }
-        }
-    }
+    LoadedGames loaded{parse_games(process_output)};
+    remove_games_without_result(loaded.games, report);
 
     std::cout << filename << " game loaded to program successfully!\n";
 
-    // a game pgn-extract left out, or one without a result that the loop above could not complete
-    LoadedGames loaded{games, 0};
-    if (games_in_file > games.size()) {
-        loaded.unread_games = games_in_file - games.size();
+    // the games pgn-extract left out (an illegal move), and the ones without a result
+    if (report.games_in_file > loaded.games.size()) {
+        loaded.unread_games = report.games_in_file - loaded.games.size();
 
-        std::cerr << "warning: could not read " << loaded.unread_games << " of the " << games_in_file
-                  << " games in " << filename << " (see the messages above), they are not analysed\n";
+        std::cerr << "warning: could not read " << loaded.unread_games << " of the " << report.games_in_file
+                  << " games in " << filename
+                  << " (see the messages above; a game needs a result such as 1-0), they are not analysed\n";
     }
 
     return loaded;
