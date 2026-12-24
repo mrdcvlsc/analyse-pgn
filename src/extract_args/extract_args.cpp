@@ -1,25 +1,24 @@
 #include "extract_args.hpp"
-#include "checks.hpp"
-#include "get_defaults.hpp"
 
+#include "../utils/get_exe_dir.hpp"
 #include "../utils/messages.hpp"
-#include "../utils/pawns_text.hpp"
+#include "flags.hpp"
 
 #include <algorithm>
 #include <cctype>
-#include <cstddef>
-#include <cstdlib>
-#include <filesystem>
+#include <iomanip>
 #include <iostream>
-#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <thread>
-#include <utility>
-#include <vector>
+
+namespace {
+
+// the most threads apgn gives the engine by default
+const int MAX_DEFAULT_THREADS = 512;
 
 // a pgn file is recognised by its extension (".pgn", any letter case), not by "pgn" appearing anywhere in the path
-static bool is_pgn_file(const std::string &argument) {
+bool is_pgn_file(const std::string &argument) {
     auto extension = std::filesystem::path(argument).extension().string();
     std::transform(extension.begin(), extension.end(), extension.begin(),
         [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -27,217 +26,80 @@ static bool is_pgn_file(const std::string &argument) {
     return extension == ".pgn";
 }
 
-// --move-symbols and --eval-format take one of "std", "apgn" or "both"
-static OutputMode flag_output_mode(const std::string &flag, const std::string &value) {
-    if (value == "apgn") {
-        return OutputMode::Apgn;
-    } else if (value == "std") {
-        return OutputMode::Std;
-    } else if (value == "both") {
-        return OutputMode::Both;
+void print_arguments(const Arguments &arguments) {
+    std::cout << "\n================= flag values ================\n\n";
+
+    for (const auto &flag : all_flags()) {
+        std::cout << std::left << std::setw(22) << flag.shown_name << " : " << flag.value_text(arguments) << '\n';
     }
 
-    throw_invalid_value(flag.substr(2) + " value", flag, value);
-}
-
-static std::string output_mode_text(OutputMode mode) {
-    switch (mode) {
-    case OutputMode::Std:
-        return "std";
-    case OutputMode::Both:
-        return "both";
-    default:
-        return "apgn";
-    }
-}
-
-// the longest possible legal chess game is under 9,000 moves
-static const int MAX_MOVE_NUMBER = 10'000;
-
-// converts a flag value in pawns that is_pawn_number() accepted ("0.5", "2.00") into centipawns,
-// and throws std::invalid_argument when it is outside [min_centipawns, max_centipawns]
-static int flag_pawns(const std::string &flag, const std::string &value, int min_centipawns, int max_centipawns) {
-    const auto dot = value.find('.');
-
-    // leading zeros do not change the value ("0001.50" is 1.50), so they must not count towards the
-    // length check below; is_pawn_number() guarantees at least one digit before the '.'
-    auto whole_text        = value.substr(0, dot);
-    const auto first_digit = whole_text.find_first_not_of('0');
-    whole_text             = (first_digit == std::string::npos) ? std::string("0") : whole_text.substr(first_digit);
-
-    auto fraction_text = (dot == std::string::npos) ? std::string() : value.substr(dot + 1);
-    fraction_text.resize(2, '0'); // "5" is 50 centipawns, "05" is 5
-
-    // a whole part this long cannot be in range, and would overflow the conversion below
-    const long long whole = (whole_text.size() > 9) ? static_cast<long long>(max_centipawns) + 1
-                                                    : std::stoll(whole_text);
-
-    const long long centipawns = whole * 100 + std::stoll(fraction_text);
-
-    if (centipawns < min_centipawns || centipawns > max_centipawns) {
-        throw std::invalid_argument(flag + " " + value + ": the value of " + flag + " must be between " +
-                                    pawns_text(min_centipawns) + " and " + pawns_text(max_centipawns) + " pawns");
+    if (arguments.options.depth > 12) {
+        std::cout << "\nNOTE: depth is set greater than 12!!!\n"
+                     "      analysis might take longer...\n";
     }
 
-    return static_cast<int>(centipawns);
-}
+    std::cout << "\n============ pgn files to analyse ============\n";
 
-// converts a flag value that is_number() accepted (digits only) and throws std::invalid_argument
-// when it is outside [min, max], so nonsense values never reach the engine or overflow `int`
-static int flag_number(const std::string &flag, const std::string &value, int min, int max) {
-    const auto first_digit = value.find_first_not_of('0');
-    const auto digits      = (first_digit == std::string::npos) ? std::string("0") : value.substr(first_digit);
-
-    // more than 10 digits cannot be a valid value, compare the rest as a 64-bit number
-    const long long number = (digits.size() > 10) ? static_cast<long long>(max) + 1 : std::stoll(digits);
-
-    if (number < min || number > max) {
-        throw std::invalid_argument(flag + " " + value + ": the value of " + flag + " must be between " +
-                                    std::to_string(min) + " and " + std::to_string(max));
-    }
-
-    return static_cast<int>(number);
-}
-
-Arguments extract_args(int argc, char *argv[]) {
-    Arguments parsed       = get_defaults();
-    auto &chess_engine_exe = parsed.chess_engine_exe;
-    auto &options          = parsed.options;
-
-    std::vector<std::string> arguments;
-
-    for (int i = 1; i < argc; i++) {
-        arguments.push_back(argv[i]);
-    }
-
-    auto player_text = "Both";
-
-    for (int i = 0; i < std::ssize(arguments); i++) {
-        if (arguments[i] == "--engine") {
-            require_flag_value(i, arguments.size(), arguments[i]);
-            if (std::filesystem::exists(arguments[++i])) {
-                chess_engine_exe = arguments[i];
-            } else {
-                throw_invalid_value("engine value", arguments[i - 1], arguments[i]);
-            }
-        } else if (arguments[i] == "--threads") {
-            require_flag_value(i, arguments.size(), arguments[i]);
-            if (is_number(arguments[++i])) {
-                options.thread_count = flag_number(arguments[i - 1], arguments[i], 1, 1024);
-            } else {
-                throw_invalid_value("threads value", arguments[i - 1], arguments[i]);
-            }
-        } else if (arguments[i] == "--depth") {
-            require_flag_value(i, arguments.size(), arguments[i]);
-            if (is_number(arguments[++i])) {
-                options.depth = flag_number(arguments[i - 1], arguments[i], 1, 100);
-            } else {
-                throw_invalid_value("depth value", arguments[i - 1], arguments[i]);
-            }
-        } else if (arguments[i] == "--hash-size") {
-            require_flag_value(i, arguments.size(), arguments[i]);
-            if (is_number(arguments[++i])) {
-                options.hash_size_mb = flag_number(arguments[i - 1], arguments[i], 1, 33'554'432);
-            } else {
-                throw_invalid_value("hash-size value", arguments[i - 1], arguments[i]);
-            }
-        } else if (arguments[i] == "--player") {
-            require_flag_value(i, arguments.size(), arguments[i]);
-            i++;
-
-            if (arguments[i] == "Both") {
-                options.player_filter = Side::Both;
-                player_text           = "Both";
-            } else if (arguments[i] == "White") {
-                options.player_filter = Side::White;
-                player_text           = "White";
-            } else if (arguments[i] == "Black") {
-                options.player_filter = Side::Black;
-                player_text           = "Black";
-            } else {
-                throw_invalid_value("player value", arguments[i - 1], arguments[i]);
-            }
-        } else if (arguments[i] == "--min-loss") {
-            require_flag_value(i, arguments.size(), arguments[i]);
-            if (is_pawn_number(arguments[++i])) {
-                options.min_loss_cp = flag_pawns(arguments[i - 1], arguments[i], 0, 1'000);
-            } else {
-                throw_invalid_value("min-loss value", arguments[i - 1], arguments[i]);
-            }
-        } else if (arguments[i] == "--stop-at-score") {
-            require_flag_value(i, arguments.size(), arguments[i]);
-            if (is_pawn_number(arguments[++i])) {
-                options.stop_at_score_cp = flag_pawns(arguments[i - 1], arguments[i], 1, 10'000);
-            } else {
-                throw_invalid_value("stop-at-score value", arguments[i - 1], arguments[i]);
-            }
-        } else if (arguments[i] == "--move-symbols") {
-            require_flag_value(i, arguments.size(), arguments[i]);
-            i++;
-            options.move_symbols = flag_output_mode(arguments[i - 1], arguments[i]);
-        } else if (arguments[i] == "--eval-format") {
-            require_flag_value(i, arguments.size(), arguments[i]);
-            i++;
-            options.eval_format = flag_output_mode(arguments[i - 1], arguments[i]);
-        } else if (arguments[i] == "--analyse-start-on-move") {
-            require_flag_value(i, arguments.size(), arguments[i]);
-            if (is_number(arguments[++i])) {
-                options.start_on_move = flag_number(arguments[i - 1], arguments[i], 0, MAX_MOVE_NUMBER);
-            } else {
-                throw_invalid_value("analyse-start-on-move value", arguments[i - 1], arguments[i]);
-            }
-        } else if (arguments[i] == "--analyse-until-move") {
-            require_flag_value(i, arguments.size(), arguments[i]);
-            if (is_number(arguments[++i])) {
-                options.until_move = flag_number(arguments[i - 1], arguments[i], 1, MAX_MOVE_NUMBER);
-            } else {
-                throw_invalid_value("analyse-until-move value", arguments[i - 1], arguments[i]);
-            }
-        } else if (is_pgn_file(arguments[i])) {
-            auto pgn_file_arg = std::filesystem::path(arguments[i]);
-            if (!std::filesystem::exists(pgn_file_arg)) {
-                throw std::invalid_argument("the pgn file '" + printable(pgn_file_arg) + "' does not exist");
-            }
-
-            std::cout << "pgn file detected : " << printable(pgn_file_arg) << '\n';
-            parsed.pgn_files.push_back(pgn_file_arg);
-        } else {
-            std::cout << "ignoring the unknown parameter '" << arguments[i] << "'\n";
-        }
-    }
-
-    std::cout << "\n================= flag values ================\n";
-
-    std::cout << "\nengine                 : " << chess_engine_exe.string()
-              << "\nthreads                : " << options.thread_count << "\ndepth                  : " << options.depth
-              << "\nhash size              : " << options.hash_size_mb
-              << "\nplayer to analyse      : " << player_text
-              << "\nstart analysis on move : " << options.start_on_move
-              << "\nanalyse until move     : " << options.until_move
-              << "\nminimum loss annotated : " << pawns_text(options.min_loss_cp) << " pawns"
-              << "\nstop at score          : "
-              << ((options.stop_at_score_cp > 0) ? (pawns_text(options.stop_at_score_cp) + " pawns")
-                                                 : std::string("off"))
-              << "\nmove symbols           : " << output_mode_text(options.move_symbols)
-              << "\neval format            : " << output_mode_text(options.eval_format) << "\n\n";
-
-    if (options.depth > 12) {
-        std::cout << "NOTE: depth is set greater than 12!!!\n"
-                     "      analysis might take longer...\n\n";
-    }
-
-    if (parsed.pgn_files.empty()) {
-        throw std::invalid_argument("no pgn files detected to analyse, early exit");
-    } else {
-        std::cout << "\n============ pgn files to analyse ============\n";
-
-        int number = 1;
-        for (const auto &pgn_file : parsed.pgn_files) {
-            std::cout << number++ << ".) " << printable(pgn_file) << '\n';
-        }
+    int number = 1;
+    for (const auto &pgn_file : arguments.pgn_files) {
+        std::cout << number++ << ".) " << printable(pgn_file) << '\n';
     }
 
     std::cout << "\n==============================================\n";
+}
 
-    return parsed;
+} // namespace
+
+Arguments default_arguments() {
+    // ~75% of the cpu threads, at least 1 (hardware_concurrency() is 0 when unknown)
+    const auto cpu_thread_count = std::thread::hardware_concurrency();
+    const int thread_count      = static_cast<int>(static_cast<float>(cpu_thread_count) * 0.75f);
+
+    Arguments defaults;
+    defaults.chess_engine_exe     = default_engine_path();
+    defaults.options.thread_count = std::clamp(thread_count, 1, MAX_DEFAULT_THREADS);
+    return defaults;
+}
+
+Arguments extract_args(int arg_count, char *args[]) {
+    Arguments arguments = default_arguments();
+
+    for (int i = 1; i < arg_count; i++) {
+        const std::string argument = args[i];
+        const auto &flags          = all_flags();
+        const auto flag =
+            std::find_if(flags.begin(), flags.end(), [&](const Flag &candidate) { return candidate.name == argument; });
+
+        if (flag != flags.end()) {
+            if (i + 1 >= arg_count) {
+                throw std::invalid_argument("The given flag '" + argument + "' does not have a value");
+            }
+
+            flag->set(arguments, args[++i]);
+        } else if (is_pgn_file(argument)) {
+            if (!std::filesystem::exists(argument)) {
+                throw std::invalid_argument("the pgn file '" + printable(argument) + "' does not exist");
+            }
+
+            arguments.pgn_files.emplace_back(argument);
+        } else if (argument.rfind('-', 0) == 0) {
+            throw std::invalid_argument("unknown flag '" + printable(argument) + "', see apgn --help");
+        } else {
+            warn("ignoring the unknown parameter '" + printable(argument) + "'");
+        }
+    }
+
+    const auto &options = arguments.options;
+    if (options.start_on_move > options.until_move) {
+        throw std::invalid_argument("--analyse-start-on-move " + std::to_string(options.start_on_move) +
+                                    " is after --analyse-until-move " + std::to_string(options.until_move) +
+                                    ", there would be nothing to analyse");
+    }
+
+    if (arguments.pgn_files.empty()) {
+        throw std::invalid_argument("no pgn files detected to analyse, early exit");
+    }
+
+    print_arguments(arguments);
+    return arguments;
 }

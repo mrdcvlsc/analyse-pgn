@@ -49,9 +49,8 @@ add_subdirectory(${CMAKE_SOURCE_DIR}/dependencies/pgn-extract)
 # everything but the command line program itself, so that the unit tests can use it too
 add_library(apgn_core STATIC
     ${CMAKE_SOURCE_DIR}/src/info/display_info.cpp
-    ${CMAKE_SOURCE_DIR}/src/extract_args/checks.cpp
     ${CMAKE_SOURCE_DIR}/src/extract_args/extract_args.cpp
-    ${CMAKE_SOURCE_DIR}/src/extract_args/get_defaults.cpp
+    ${CMAKE_SOURCE_DIR}/src/extract_args/flags.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_files/analyse_files.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_files/game_analyser.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/analyse_game.cpp

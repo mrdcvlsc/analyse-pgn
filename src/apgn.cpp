@@ -9,25 +9,29 @@
 #include <iomanip>
 #include <iostream>
 
-static int run_apgn(int argc, char *argv[]) {
+static int run_apgn(int arg_count, char *args[]) {
 
 #ifdef SIGPIPE
     // writing to a chess engine that has exited must fail with an error we can report, not kill apgn
     std::signal(SIGPIPE, SIG_IGN);
 #endif
 
-    if (argc <= 1) {
+    if (arg_count <= 1) {
         print_info();
-        return 0;
-    } else if (argc == 2 && strcmp(argv[1], "--help") == 0) {
-        print_help();
-        return 0;
-    } else if (argc == 2 && strcmp(argv[1], "--version") == 0) {
-        print_version();
         return 0;
     }
 
-    const auto arguments = extract_args(argc, argv);
+    for (int i = 1; i < arg_count; i++) {
+        if (std::strcmp(args[i], "--help") == 0) {
+            print_help();
+            return 0;
+        } else if (std::strcmp(args[i], "--version") == 0) {
+            print_version();
+            return 0;
+        }
+    }
+
+    const auto arguments = extract_args(arg_count, args);
 
     std::cout << std::fixed << std::setprecision(2);
     std::cout << "analyse pgn (apgn) program starting...\n";

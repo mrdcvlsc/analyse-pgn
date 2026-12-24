@@ -1,15 +1,10 @@
 #pragma once
 
-#include "../analyse_game/options.hpp"
+#include "arguments.hpp"
 
-#include <filesystem>
-#include <vector>
+// the values that are used for everything that is not given on the command line
+Arguments default_arguments();
 
-struct Arguments {
-    std::filesystem::path chess_engine_exe;
-    std::vector<std::filesystem::path> pgn_files;
-    AnalysisOptions options;
-};
-
-// reads the command line and prints the values that are used. throws std::invalid_argument when something in it is wrong.
-Arguments extract_args(int argc, char *argv[]);
+// reads the command line and prints the values that are used. throws std::invalid_argument when something in it is
+// wrong.
+Arguments extract_args(int arg_count, char *args[]);
