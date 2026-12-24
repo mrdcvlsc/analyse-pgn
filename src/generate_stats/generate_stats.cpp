@@ -1,18 +1,19 @@
 #include "generate_stats.hpp"
 
-#include "../analyse_game/score_comments.hpp"
+#include "../analyse_game/assess_move.hpp"
 #include "../utils/logger.hpp"
 
 #include <glaze/glaze.hpp>
 
 #include <array>
+#include <fstream>
 #include <glaze/json/prettify.hpp>
 #include <limits>
 #include <string>
 #include <utility>
 #include <vector>
 
-void generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat_file) {
+bool generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat_file) {
     JsonStats json_stats;
 
     for (auto &chess_game : chess_games) {
@@ -23,7 +24,7 @@ void generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat
 
         if (chess_game.player_move_centipawn.size() != chess_game.best_move_centipawn.size()) {
             std::cerr << "unable to generate stat file, best move and player move count didn't match\n";
-            return;
+            return false;
         }
 
         GameStats game_stats;
@@ -49,36 +50,14 @@ void generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat
                 }
             }
 
-            for (const auto &[ranked_comment, cnt] : chess_game.interpret_stats.at(curr_player)) {
-                total_player_moves.at(curr_player) += cnt;
+            // in rank order, the order of the Label enum
+            for (const auto &[label, count] : chess_game.label_counts.at(curr_player)) {
+                const auto &label_info = assessment::info(label);
 
-                auto [rank, comment] = ranked_comment;
+                total_player_moves.at(curr_player) += count;
+                total_player_score.at(curr_player) += count * label_info.weight;
 
-                if (comment.find(comments::winning::BRILLIANT.second) != std::string::npos) {
-                    total_player_score.at(curr_player) += (cnt * 1.00);
-                } else if (comment.find(comments::winning::EXCELLENT.second) != std::string::npos) {
-                    total_player_score.at(curr_player) += (cnt * 0.98);
-                } else if (comment.find(comments::winning::GOOD.second) != std::string::npos) {
-                    total_player_score.at(curr_player) += (cnt * 0.97);
-                } else if (comment.find(comments::losing::ACCURATE_3.second) != std::string::npos) {
-                    total_player_score.at(curr_player) += (cnt * 0.80);
-                } else if (comment.find(comments::losing::ACCURATE_2.second) != std::string::npos) {
-                    total_player_score.at(curr_player) += (cnt * 0.77);
-                } else if (comment.find(comments::losing::QUESTIONABLE.second) != std::string::npos) {
-                    total_player_score.at(curr_player) += (cnt * 0.75);
-                } else if (comment.find(comments::losing::INACCURATE.second) != std::string::npos) {
-                    total_player_score.at(curr_player) += (cnt * 0.15);
-                } else if (comment.find(comments::losing::MISTAKE_2.second) != std::string::npos) {
-                    total_player_score.at(curr_player) += (cnt * 0.10);
-                } else if (comment.find(comments::losing::MISTAKE_3.second) != std::string::npos) {
-                    total_player_score.at(curr_player) += (cnt * 0.05);
-                } else if (comment.find(comments::winning::MISSED.second) != std::string::npos) {
-                    total_player_score.at(curr_player) += (cnt * 0.75);
-                } else if (comment.find(comments::losing::BLUNDER.second) != std::string::npos) {
-                    total_player_score.at(curr_player) += (cnt * 0.01);
-                }
-
-                player_stat.move_stats.push_back(std::make_pair(comment, cnt));
+                player_stat.move_stats.push_back(std::make_pair(std::string(label_info.text), count));
             }
 
             // a side with no analysed moves (e.g. excluded with --player) has no accuracy, leave it out
@@ -115,12 +94,14 @@ void generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat
     glz::prettify_json(glz::write_json(json_stats).value_or("error"), final_json);
 
     std::ofstream output_file(stat_file);
+    output_file << final_json;
+    output_file.close();
 
-    if (output_file.is_open()) {
-        output_file << final_json;
-        output_file.close();
-        std::cout << "stats written to '" << stat_file << "' successfully." << '\n';
-    } else {
-        std::cerr << "Error: Unable to open or create file '" << stat_file << "'\n";
+    if (!output_file) {
+        std::cerr << "warning: unable to write the statistics file '" << stat_file << "'\n";
+        return false;
     }
+
+    std::cout << "stats written to '" << stat_file << "' successfully." << '\n';
+    return true;
 }

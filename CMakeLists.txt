@@ -26,6 +26,8 @@ FetchContent_Declare(
   # .tar.xz rather than .7z: libarchive cannot convert the UTF-16 names stored in .7z
   # archives under a C/POSIX locale, which made configuring fail on such systems
   URL https://github.com/boostorg/boost/releases/download/boost-1.89.0/boost-1.89.0-cmake.tar.xz
+  # system headers: warnings inside Boost do not fail apgn's warnings-as-errors build of its own sources
+  SYSTEM
 )
 
 FetchContent_MakeAvailable(Boost)
@@ -35,6 +37,7 @@ FetchContent_Declare(
   GIT_REPOSITORY https://github.com/stephenberry/glaze.git
   GIT_TAG v6.0.1
   GIT_SHALLOW TRUE
+  SYSTEM
 )
 
 FetchContent_MakeAvailable(glaze)
@@ -49,25 +52,29 @@ add_executable(${PROJECT_NAME}
     ${CMAKE_SOURCE_DIR}/src/extract_args/extract_args.cpp
     ${CMAKE_SOURCE_DIR}/src/extract_args/get_defaults.cpp
     ${CMAKE_SOURCE_DIR}/src/analyse_game/analyse_game.cpp
-    ${CMAKE_SOURCE_DIR}/src/analyse_game/get_ucigo_bestmove.cpp
-    ${CMAKE_SOURCE_DIR}/src/analyse_game/score_comments.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/uci_engine.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/assess_move.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/annotate_move.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/analysed_pgn.cpp
     ${CMAKE_SOURCE_DIR}/src/load_games/load_games.cpp
     ${CMAKE_SOURCE_DIR}/src/save_games/save_games.cpp
     ${CMAKE_SOURCE_DIR}/src/generate_stats/generate_stats.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/process_utils.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/get_exe_dir.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/logger.cpp
+    ${CMAKE_SOURCE_DIR}/src/utils/pawns_text.cpp
 )
 
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_23)
-target_include_directories(${PROJECT_NAME} PUBLIC "${Boost_SOURCE_DIR}")
+target_include_directories(${PROJECT_NAME} SYSTEM PUBLIC "${Boost_SOURCE_DIR}")
 target_compile_options(${PROJECT_NAME} PRIVATE -mtune=generic)
 target_link_libraries(${PROJECT_NAME} PRIVATE
     Boost::system Boost::filesystem Boost::process
     glaze::glaze
     -static -static-libgcc -static-libstdc++
 )
-# set_warnings_as_errors_for_own_sources(${PROJECT_NAME})
+# shadowed and unused names in apgn's own sources (src/) are errors; dependencies are left alone
+set_warnings_as_errors_for_own_sources(${PROJECT_NAME})
 
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
     target_compile_options(${PROJECT_NAME} PRIVATE -fno-omit-frame-pointer)
@@ -79,8 +86,12 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 
 enable_testing()
 
+# the sample game is analysed in a copy inside the build directory, so the analysed pgn and the statistics it
+# writes next to it (analyzed-first.pgn, analyzed-stats-first.json) do not end up in the source tree
+file(COPY ${CMAKE_SOURCE_DIR}/pgn_samples/first.pgn DESTINATION ${CMAKE_BINARY_DIR}/sample)
+
 add_test(NAME run_apgn_sample
-  COMMAND $<TARGET_FILE:${PROJECT_NAME}> --player Black --threads 1 ${CMAKE_SOURCE_DIR}/pgn_samples/first.pgn --depth 4 --hash-size 200
+  COMMAND $<TARGET_FILE:${PROJECT_NAME}> --player Black --threads 1 ${CMAKE_BINARY_DIR}/sample/first.pgn --depth 4 --hash-size 200
 )
 
 get_filename_component(CXX_COMPILER_NAME ${CMAKE_CXX_COMPILER} NAME_WE)
@@ -112,6 +123,23 @@ add_executable(fake_engine ${CMAKE_SOURCE_DIR}/tests/regression/fake_engine.cpp)
 target_compile_features(fake_engine PRIVATE cxx_std_17)
 # linked like apgn, so it starts on Windows without the MinGW runtime DLLs on PATH
 target_link_libraries(fake_engine PRIVATE -static -static-libgcc -static-libstdc++)
+
+# ---- unit tests ---------------------------------------------------------------
+# apgn's pure functions (move assessment, annotation text, analysed game text)
+# tested directly, without a chess engine or pgn-extract. Labelled "unit".
+
+add_executable(unit_tests
+    ${CMAKE_SOURCE_DIR}/tests/unit/unit_tests.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/assess_move.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/annotate_move.cpp
+    ${CMAKE_SOURCE_DIR}/src/analyse_game/analysed_pgn.cpp
+    ${CMAKE_SOURCE_DIR}/src/utils/pawns_text.cpp
+)
+target_compile_features(unit_tests PRIVATE cxx_std_23)
+target_link_libraries(unit_tests PRIVATE -static -static-libgcc -static-libstdc++)
+
+add_test(NAME unit_tests COMMAND unit_tests)
+set_tests_properties(unit_tests PROPERTIES LABELS unit)
 
 file(GLOB APGN_REGRESSION_TESTS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/regression/test_*.cmake)
 

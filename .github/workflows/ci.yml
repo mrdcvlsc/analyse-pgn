@@ -5,15 +5,15 @@ permissions:
 
 on:
   push:
-    branches: [ "main", "cmake-support", "boost_v1.89-process-support-removed-uci-analyser", "static-linking", "fix/**" ]
+    branches: [ "main", "cmake-support", "boost_v1.89-process-support-removed-uci-analyser", "static-linking", "fix/**", "feature/**", "claude-feature/**" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "claude-feature/**" ]
   release:
     types: [ "created" ]
 
 jobs:
   build:
-    name: build-and-test-${{ matrix.platform.os }}-${{ matrix.platform.compiler }}
+    name: build-and-test-${{ matrix.platform.os }}-${{ matrix.platform.cxx }}
     runs-on: ${{ matrix.platform.os }}
     defaults:
       run:
@@ -82,18 +82,18 @@ jobs:
       continue-on-error: true
       run: |
         echo "=== Contents of analyzed-first.pgn ==="
-        cat ./pgn_samples/analyzed-first.pgn
+        cat ./build/sample/analyzed-first.pgn
         echo "=== Contents of analyzed-stats-first.json ==="
-        cat ./pgn_samples/analyzed-stats-first.json
+        cat ./build/sample/analyzed-stats-first.json
 
     - name: Check output files content - Windows
       if: matrix.platform.os == 'windows-latest'
       continue-on-error: true
       run: |
         Write-Host "=== Contents of analyzed-first.pgn ==="
-        Get-Content ./pgn_samples/analyzed-first.pgn
+        Get-Content ./build/sample/analyzed-first.pgn
         Write-Host "=== Contents of analyzed-stats-first.json ==="
-        Get-Content ./pgn_samples/analyzed-stats-first.json
+        Get-Content ./build/sample/analyzed-stats-first.json
 
     - name: Verify expected output files (CMake script) - Linux
       if: matrix.platform.os == 'ubuntu-latest'

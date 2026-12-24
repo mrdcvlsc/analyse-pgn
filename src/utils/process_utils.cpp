@@ -5,6 +5,10 @@
 #include <iostream>
 #include <stdexcept>
 
+boost::filesystem::path to_process_path(const std::filesystem::path &path) {
+    return boost::filesystem::path(path.native());
+}
+
 void check_for_error(const std::string &msg, process::process &child_process, const error_code &ec) {
     if (ec) {
         // end-of-file means the child process closed its output (it exited or crashed), that is an error too.

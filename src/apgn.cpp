@@ -12,9 +12,12 @@
 #include "utils/logger.hpp"
 
 #include <csignal>
+#include <cstddef>
 #include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <filesystem>
+#include <iomanip>
 #include <iostream>
 #include <map>
 #include <sstream>
@@ -55,9 +58,17 @@ static int run_apgn(int argc, char *argv[]) {
     std::cout << std::fixed << std::setprecision(2);
     std::cout << "analyse pgn (apgn) program starting...\n\n";
 
+    // what could not be done, over every pgn file: games that could not be read, analysed games pgn-extract
+    // could not write, and statistics files that could not be written
+    std::size_t unread_games    = 0;
+    std::size_t missing_games   = 0;
+    std::size_t unwritten_stats = 0;
+
     for (const auto &pgn_file : chess_pgn_files) {
         std::cout << "loading chess games in " << pgn_file.string() << " file...\n";
-        auto chess_games = load_games(pgn_file.string());
+        auto loaded       = load_games(pgn_file.string());
+        auto &chess_games = loaded.games;
+        unread_games += loaded.unread_games;
 
         if (chess_games.empty()) {
             std::cerr << "warning: no games found in " << pgn_file.string()
@@ -67,15 +78,15 @@ static int run_apgn(int argc, char *argv[]) {
 
         std::cout << '\n';
 
-        std::string analyzed_games = "";
+        std::string analysed_games = "";
         for (auto &chess_game : chess_games) {
-            analyzed_games += analyse_game(chess_game, chess_engine_exe, options) + '\n';
+            analysed_games += analyse_game(chess_game, chess_engine_exe, options) + '\n';
         }
 
         std::cout << '\n';
 
-        auto analyzed_pgn_file = (pgn_file.parent_path() / ("analyzed-" + pgn_file.filename().string())).string();
-        save_games(analyzed_pgn_file, analyzed_games);
+        auto analysed_pgn_file = (pgn_file.parent_path() / ("analyzed-" + pgn_file.filename().string())).string();
+        missing_games += save_games(analysed_pgn_file, analysed_games, chess_games.size());
 
         std::cout << '\n';
 
@@ -83,10 +94,32 @@ static int run_apgn(int argc, char *argv[]) {
                            ("analyzed-stats-" + pgn_file.filename().replace_extension(".json").string()))
                               .string();
 
-        generate_stats(chess_games, stats_file);
+        if (!generate_stats(chess_games, stats_file)) {
+            unwritten_stats++;
+        }
     }
 
-    return 0;
+    // everything else is still written, but the run did not fully succeed
+    bool complete = true;
+
+    if (unread_games) {
+        std::cerr << "\nerror: " << unread_games << " game(s) could not be read, see the warnings above\n";
+        complete = false;
+    }
+
+    if (missing_games) {
+        std::cerr << "\nerror: " << missing_games
+                  << " analysed game(s) could not be saved, see the warnings above\n";
+        complete = false;
+    }
+
+    if (unwritten_stats) {
+        std::cerr << "\nerror: " << unwritten_stats
+                  << " statistics file(s) could not be written, see the warnings above\n";
+        complete = false;
+    }
+
+    return complete ? 0 : 1;
 }
 
 int main(int argc, char *argv[]) {

@@ -24,4 +24,5 @@ struct JsonStats {
     std::vector<GameStats> games;
 };
 
-void generate_stats(std::vector<ChessGame> &chess_game, const std::string &stat_file);
+// writes the statistics of `chess_games` to `stat_file`; returns false when the file could not be written
+bool generate_stats(std::vector<ChessGame> &chess_games, const std::string &stat_file);

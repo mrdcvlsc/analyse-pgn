@@ -1,0 +1,127 @@
+// Unit tests for apgn's pure functions: they need no chess engine and no
+// pgn-extract, so they test the move assessment, the annotation text and the
+// analysed game's text directly. Built by CMake as `unit_tests`; it exits with
+// status 1 and names every failed check.
+
+#include "../../src/analyse_game/analysed_pgn.hpp"
+#include "../../src/analyse_game/annotate_move.hpp"
+#include "../../src/analyse_game/assess_move.hpp"
+#include "../../src/utils/pawns_text.hpp"
+
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+    if (!ok) {
+        std::cerr << "FAILED: " << what << '\n';
+        failures++;
+    }
+}
+
+void check_equal(const std::string &actual, const std::string &expected, const std::string &what) {
+    if (actual != expected) {
+        std::cerr << "FAILED: " << what << "\n  expected: [" << expected << "]\n  actual:   [" << actual << "]\n";
+        failures++;
+    }
+}
+
+using assessment::Label;
+using assessment::Status;
+
+Label label_of(int player_minus_best_cp, int player_cp, int player_mate_in = 0, int best_mate_in = 0) {
+    return assessment::assess_move(player_minus_best_cp, player_cp, player_mate_in, best_mate_in).label;
+}
+
+void test_assess_move() {
+    check(label_of(0, 30) == Label::Brilliant, "the best move in a level game is brilliant !!!");
+    check(label_of(0, -200) == Label::Accurate3, "the best move in a losing game is accurate !!!");
+    check(label_of(10, 40) == Label::Brilliant, "a move that scores above the engine's best is the best move");
+    check(label_of(-5, 25) == Label::Excellent, "5 centipawns worse is excellent !!");
+    check(label_of(-50, 0) == Label::Inaccurate, "50 centipawns worse is inaccurate ?");
+    check(label_of(-180, 20) == Label::Mistake3, "180 centipawns worse is mistake ???");
+    check(label_of(-300, -100) == Label::Blunder, "300 centipawns worse into a lost game is a blunder");
+    check(label_of(-300, 200) == Label::Missed, "300 centipawns worse but still winning is a missed win");
+    check(label_of(-300, -300, 0, -3) == Label::Accurate3, "avoiding the engine's mating line while losing (#19)");
+    check(label_of(20, 20, 0, -3) == Label::Brilliant, "avoiding the engine's mating line in a level game (#19)");
+    check(label_of(0, 0, 3, 3) == Label::Brilliant, "mating as fast as the engine");
+    check(label_of(0, 0, 4, 2) == Label::Missed, "mating slower than the engine");
+    check(label_of(0, 0, -2, 0) == Label::Blunder, "allowing a mate the engine's move did not");
+
+    check(assessment::assess_move(0, 151, 0, 0).status == Status::Winning, "+1.51 is winning");
+    check(assessment::assess_move(0, 116, 0, 0).status == Status::Advantage, "+1.16 is an advantage");
+    check(assessment::assess_move(0, 115, 0, 0).status == Status::Uncertain, "+1.15 is uncertain");
+    check(assessment::assess_move(0, 0, -1, 0).status == Status::Losing, "being mated is losing");
+
+    check_equal(assessment::info(Label::Mistake3).text, "mistake ???", "the mistake ??? label text");
+    check(assessment::info(Label::Mistake3).weight == 0.05, "mistake ??? has its own accuracy weight");
+    check(assessment::info(Label::Mistake2).weight == 0.10, "mistake ?? has its own accuracy weight");
+    check_equal(assessment::position_nag(Status::Losing, false), "$18", "black losing is $18 (+-) for white");
+}
+
+MoveAnalysis analysis(const std::string &played, SearchScore played_score, const std::string &best_move,
+    SearchScore best_score, bool white_to_move) {
+    const auto assessed = assessment::assess_move(played_score.centipawns - best_score.centipawns,
+        played_score.centipawns, played_score.mate_in_moves, best_score.mate_in_moves);
+
+    return {played, played_score, SearchResult{best_move, "d7d5", best_score}, assessed, white_to_move};
+}
+
+void test_annotate_move() {
+    const auto e4 = analysis("e2e4", {25, 0}, "d2d4", {30, 0}, true);
+
+    check_equal(annotate_move(e4, OutputMode::Apgn, OutputMode::Apgn),
+        " { excellent !! UNCERTAIN CP:25 }  (d2d4 { was the best move CP:30, followed by } d7d5 ) ",
+        "apgn's own words and score, with the best-move variation");
+    check_equal(annotate_move(e4, OutputMode::Std, OutputMode::Std), " $10 { [%eval 0.25] }  (d2d4 { [%eval 0.30] } d7d5 ) ",
+        "standard NAGs and eval tags only");
+
+    const auto e5 = analysis("e7e5", {-30, 0}, "e7e5", {-30, 0}, false);
+    check_equal(annotate_move(e5, OutputMode::Apgn, OutputMode::Std), " { [%eval 0.30] brilliant !!! UNCERTAIN } ",
+        "a black move's eval tag is from white's point of view; the best move has no variation");
+
+    const auto mate = analysis("h5f7", {0, 1}, "h5f7", {0, 1}, true);
+    check_equal(annotate_move(mate, OutputMode::Std, OutputMode::Std), " $1 $18 ",
+        "a move that delivers mate has no eval tag, so no comment is left at all");
+
+    const auto above = analysis("e2e4", {40, 0}, "d2d4", {30, 0}, true);
+    check_equal(annotate_move(above, OutputMode::Apgn, OutputMode::Apgn), " { brilliant !!! UNCERTAIN CP:40 } ",
+        "a worse engine move is not shown as the best move");
+}
+
+void test_analysed_pgn() {
+    ChessGame game;
+    game.tags           = {{"Event", "Test"}, {"Result", "1-0"}};
+    game.moves          = {"e2e4", "e7e5", "1-0"};
+    game.annotations[0] = " { brilliant !!! UNCERTAIN CP:30 } ";
+
+    check_equal(analysed_pgn(game), "[ Event \"Test\" ]\n[ Result \"1-0\" ]\n\ne2e4 { brilliant !!! UNCERTAIN CP:30 } e7e5 1-0 \n",
+        "tags, then each move with its annotation or a separator, then the result");
+}
+
+void test_pawns_text() {
+    check_equal(pawns_text(0), "0.00", "zero");
+    check_equal(pawns_text(-5), "-0.05", "a small negative score");
+    check_equal(pawns_text(214, true), "+2.14", "a positive score with its sign");
+    check_equal(pawns_text(-1130, true), "-11.30", "a negative score with its sign");
+}
+
+} // namespace
+
+int main() {
+    test_assess_move();
+    test_annotate_move();
+    test_analysed_pgn();
+    test_pawns_text();
+
+    if (failures) {
+        std::cerr << failures << " unit test check(s) failed\n";
+        return 1;
+    }
+
+    std::cout << "all unit test checks passed\n";
+    return 0;
+}
