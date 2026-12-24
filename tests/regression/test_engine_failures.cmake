@@ -2,7 +2,7 @@
 # apgn does not report it:
 #  - end-of-file from the engine is treated as "no error", so apgn keeps
 #    talking to a dead process and is killed by SIGPIPE without any message;
-#  - check_for_error() ignores the message it is given, so every failure
+#  - the description of the step that failed is thrown away, so every failure
 #    reads "running chess engine failed" whatever actually went wrong.
 #
 # The system's error text differs per platform ("End of file" on POSIX,

@@ -4,8 +4,9 @@
 #include <string>
 #include <vector>
 
-// a temporary file for the messages of one pgn-extract run, instead of apgn's standard error: apgn reads there how many
-// games pgn-extract left out, and shows the messages without control characters. the file is deleted with the object.
+// a temporary file for the messages of one pgn-extract run, instead of apgn's standard error: apgn reads there how
+// many games pgn-extract left out, and shows the messages without control characters. the file is deleted with the
+// object.
 class PgnExtractLog {
   public:
     PgnExtractLog();

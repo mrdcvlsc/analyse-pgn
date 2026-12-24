@@ -38,7 +38,8 @@ void print_help() {
         if (flag.default_depends_on_system) {
             std::cout << flag.default_note;
         } else {
-            std::cout << flag.value_text(defaults) << (flag.default_note.empty() ? "" : " (" + flag.default_note + ")");
+            std::cout << flag.value_text(defaults)
+                      << (flag.default_note.empty() ? "" : " (" + flag.default_note + ")");
         }
         std::cout << "\n\n";
     }

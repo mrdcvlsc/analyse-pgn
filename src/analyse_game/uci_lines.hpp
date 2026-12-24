@@ -10,8 +10,8 @@
 // the move in a "bestmove <move> [ponder <move>]" line, or "" when it has none
 std::string parse_bestmove(const std::string &line);
 
-// the score in an "info ... score cp <n> ..." or "info ... score mate <n> ..." line. nothing for every other line, also
-// for an "info string", whose text can be anything. throws std::runtime_error when the score is not a number.
+// the score in an "info ... score cp <n> ..." or "info ... score mate <n> ..." line. nothing for every other line,
+// also for an "info string", whose text can be anything. throws std::runtime_error when the score is not a number.
 std::optional<SearchScore> parse_score(const std::string &line);
 
 // the moves after `best_move` in the principal variation of an "info ... pv e2e4 e7e5 g1f3" line

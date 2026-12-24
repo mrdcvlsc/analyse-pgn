@@ -18,16 +18,16 @@ void add_tag(ChessGame &game, const std::string &line) {
     const auto value_end   = line.rfind('"');
 
     if (name_end != std::string::npos && value_start != std::string::npos && value_end > value_start) {
-        game.tags.emplace_back(
-            line.substr(1, name_end - 1), line.substr(value_start + 1, value_end - value_start - 1));
+        game.tags.emplace_back(line.substr(1, name_end - 1),
+            line.substr(value_start + 1, value_end - value_start - 1));
     }
 }
 
 // a game as pgn-extract describes it in its messages, without the tags it does not have
 std::string description_of(const ChessGame &game) {
     const auto tag = [&](const std::string &name) {
-        const auto found = std::find_if(
-            game.tags.begin(), game.tags.end(), [&](const auto &candidate) { return candidate.first == name; });
+        const auto found = std::find_if(game.tags.begin(), game.tags.end(),
+            [&](const auto &candidate) { return candidate.first == name; });
         return (found == game.tags.end()) ? std::string() : found->second;
     };
 
@@ -112,9 +112,8 @@ ExtractReport parse_report(const std::vector<std::string> &message_lines) {
 void remove_games_without_result(std::vector<ChessGame> &games, const ExtractReport &report) {
     for (const auto &description : report.games_without_result) {
         // a game that was won by forfeit has no moves either, but it is not in the report
-        const auto found = std::find_if(games.begin(), games.end(), [&](const ChessGame &game) {
-            return game.moves.empty() && description_of(game) == description;
-        });
+        const auto found = std::find_if(games.begin(), games.end(),
+            [&](const ChessGame &game) { return game.moves.empty() && description_of(game) == description; });
 
         if (found != games.end()) {
             games.erase(found);

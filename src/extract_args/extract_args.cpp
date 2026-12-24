@@ -67,8 +67,9 @@ Arguments extract_args(int arg_count, char *args[]) {
     for (int i = 1; i < arg_count; i++) {
         const std::string argument = args[i];
         const auto &flags          = all_flags();
-        const auto flag =
-            std::find_if(flags.begin(), flags.end(), [&](const Flag &candidate) { return candidate.name == argument; });
+
+        const auto flag = std::find_if(flags.begin(), flags.end(),
+            [&](const Flag &candidate) { return candidate.name == argument; });
 
         if (flag != flags.end()) {
             if (i + 1 >= arg_count) {

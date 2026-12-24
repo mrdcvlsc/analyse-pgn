@@ -9,9 +9,9 @@ namespace {
 
 // std::from_chars reports malformed text, which std::atoi would have turned into 0, a level score
 std::optional<int> to_number(const std::string &text) {
-    int number            = 0;
-    const auto *text_end  = text.data() + text.size();
-    const auto [end, ec]  = std::from_chars(text.data(), text_end, number);
+    int number           = 0;
+    const auto *text_end = text.data() + text.size();
+    const auto [end, ec] = std::from_chars(text.data(), text_end, number);
 
     return (ec == std::errc{} && end == text_end) ? std::optional<int>(number) : std::nullopt;
 }

@@ -47,7 +47,8 @@ using assessment::Status;
 
 // the label of a move that scores `played_cp`, `played_minus_best_cp` more than the best move
 Label label_of(int played_minus_best_cp, int played_cp, int played_mate_in = 0, int best_mate_in = 0) {
-    return assessment::assess_move({played_cp, played_mate_in}, {played_cp - played_minus_best_cp, best_mate_in}).label;
+    return assessment::assess_move({played_cp, played_mate_in}, {played_cp - played_minus_best_cp, best_mate_in})
+        .label;
 }
 
 void test_assess_move() {
@@ -59,7 +60,8 @@ void test_assess_move() {
     check(label_of(-180, 20) == Label::BigMistake, "180 centipawns worse is mistake ???");
     check(label_of(-300, -100) == Label::Blunder, "300 centipawns worse into a lost game is a blunder");
     check(label_of(-300, 200) == Label::Missed, "300 centipawns worse but still winning is a missed win");
-    check(label_of(-300, -300, 0, -3) == Label::AccurateBest, "avoiding the engine's mating line while losing (#19)");
+    check(label_of(-300, -300, 0, -3) == Label::AccurateBest,
+        "avoiding the engine's mating line while losing (#19)");
     check(label_of(20, 20, 0, -3) == Label::Brilliant, "avoiding the engine's mating line in a level game (#19)");
     check(label_of(0, 0, 3, 3) == Label::Brilliant, "mating as fast as the engine");
     check(label_of(0, 0, 4, 2) == Label::Missed, "mating slower than the engine");
@@ -76,8 +78,11 @@ void test_assess_move() {
     check_equal(assessment::position_nag(Status::Losing, false), "$18", "black losing is $18 (+-) for white");
 }
 
-MoveAnalysis analysis(const std::string &played, SearchScore played_score, const std::string &best_move,
-    SearchScore best_score, bool white_to_move) {
+MoveAnalysis analysis(const std::string &played,
+    SearchScore played_score,
+    const std::string &best_move,
+    SearchScore best_score,
+    bool white_to_move) {
     const auto assessed = assessment::assess_move(played_score, best_score);
 
     return {played, played_score, SearchResult{best_move, "d7d5", best_score}, assessed, white_to_move};
@@ -89,8 +94,8 @@ void test_annotate_move() {
     check_equal(annotate_move(e4, OutputMode::Apgn, OutputMode::Apgn),
         " { excellent !! UNCERTAIN CP:25 }  (d2d4 { was the best move CP:30, followed by } d7d5 ) ",
         "apgn's own words and score, with the best-move variation");
-    check_equal(annotate_move(e4, OutputMode::Std, OutputMode::Std), " $10 { [%eval 0.25] }  (d2d4 { [%eval 0.30] } d7d5 ) ",
-        "standard NAGs and eval tags only");
+    check_equal(annotate_move(e4, OutputMode::Std, OutputMode::Std),
+        " $10 { [%eval 0.25] }  (d2d4 { [%eval 0.30] } d7d5 ) ", "standard NAGs and eval tags only");
 
     const auto e5 = analysis("e7e5", {-30, 0}, "e7e5", {-30, 0}, false);
     check_equal(annotate_move(e5, OutputMode::Apgn, OutputMode::Std), " { [%eval 0.30] brilliant !!! UNCERTAIN } ",
@@ -136,7 +141,8 @@ void test_analyse_game() {
     options.player_filter = Side::Black;
     const auto black      = analyse_game(game, search, options);
 
-    check(searches.size() == 2, "only black's move is searched, once for the best move and once for the move played");
+    check(searches.size() == 2,
+        "only black's move is searched, once for the best move and once for the move played");
     check_equal(searches.at(0), "position startpos moves e2e4 | ", "the position before the move");
     check_equal(searches.at(1), "position startpos moves e2e4 | a7b8q", "a promotion as uci engines write it");
     check(black.players[0].centipawns.empty(), "white has no analysed moves");
@@ -152,12 +158,14 @@ void test_analyse_game() {
     options             = {};
     options.min_loss_cp = 51;
     const auto all      = analyse_game(game, search, options);
-    check(all.annotations.at(0).empty() && all.annotations.at(2).empty(), "a loss below --min-loss is not annotated");
+    check(all.annotations.at(0).empty() && all.annotations.at(2).empty(),
+        "a loss below --min-loss is not annotated");
     check(all.players[0].centipawns.size() == 2, "but it is counted");
 
     options                  = {};
     options.stop_at_score_cp = 10;
-    check(analyse_game(game, search, options).players[1].centipawns.empty(), "the analysis stops at --stop-at-score");
+    check(analyse_game(game, search, options).players[1].centipawns.empty(),
+        "the analysis stops at --stop-at-score");
 }
 
 void test_parse_games() {
@@ -197,7 +205,8 @@ void test_uci_lines() {
     }
     check(thrown, "a score that is not a number is an error");
 
-    check_equal(continuation_after("info multipv 1 pv e2e4 e7e5 g1f3", "e2e4"), "e7e5 g1f3", "the moves after the best one");
+    check_equal(continuation_after("info multipv 1 pv e2e4 e7e5 g1f3", "e2e4"), "e7e5 g1f3",
+        "the moves after the best one");
 
     const auto hash = parse_option("option name Hash type spin default 16 min 1 max 131072");
     check(hash && hash->name == "Hash" && hash->max == 131072, "a number option");
@@ -271,7 +280,8 @@ void test_text() {
     check_equal(tag_text("The \\\"Open\\\" \\\\"), "The \"Open\" \\", "pgn escapes");
     check_equal(tag_text("Jos\xe9"), "Jos\xc3\xa9", "Latin-1 becomes UTF-8");
     check_equal(tag_text("Jos\xc3\xa9"), "Jos\xc3\xa9", "UTF-8 stays as it is");
-    check_equal(printable(std::string("a\x1b[2Jb\xc2\x9b\tc\xc3\xa9")), "a?[2Jb?\tc\xc3\xa9", "control characters");
+    check_equal(printable(std::string("a\x1b[2Jb\xc2\x9b\tc\xc3\xa9")), "a?[2Jb?\tc\xc3\xa9",
+        "control characters");
 }
 
 } // namespace

@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-// the games in pgn-extract's long algebraic output (-Wlalg): tag lines, a blank line, the moves and the result of each
-// game. a game that has no result (1-0, 0-1, 1/2-1/2 or *) is left out.
+// the games in pgn-extract's long algebraic output (-Wlalg): tag lines, a blank line, the moves and the result of
+// each game. a game that has no result (1-0, 0-1, 1/2-1/2 or *) is left out.
 std::vector<ChessGame> parse_games(std::istream &pgn);
 
 // what pgn-extract's messages say about the games in a file

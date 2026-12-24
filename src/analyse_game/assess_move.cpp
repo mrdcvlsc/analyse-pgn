@@ -13,8 +13,9 @@ const int INACCURATE_LOSS_BELOW_CP  = 70;  // inaccurate ?
 const int MISTAKE_LOSS_BELOW_CP     = 140; // mistake ??
 const int BIG_MISTAKE_LOSS_BELOW_CP = 222; // mistake ???; anything worse is a blunder (or a missed win)
 
-// the position status, by the played move's centipawns: above WINNING_ABOVE_CP is winning, above ADVANTAGE_ABOVE_CP is
-// an advantage, and the same below their negatives. below -ADVANTAGE_ABOVE_CP the "losing" labels are used.
+// the position status, by the played move's centipawns: above WINNING_ABOVE_CP is winning, above
+// ADVANTAGE_ABOVE_CP is an advantage, and the same below their negatives. below -ADVANTAGE_ABOVE_CP the "losing"
+// labels are used.
 const int WINNING_ABOVE_CP   = 150;
 const int ADVANTAGE_ABOVE_CP = 115;
 
@@ -23,7 +24,7 @@ const LabelInfo LABELS[] = {
     {"brilliant !!!", "$1", 1.00}, // ! good move
     {"excellent !!", "", 0.98},
     {"good !", "", 0.97},
-    {"missed !??", "$2", 0.75}, // ? poor move
+    {"missed !??", "$2", 0.75},   // ? poor move
     {"accurate !!!", "$1", 0.80}, // ! good move
     {"accurate !!", "", 0.77},
     {"questionable ?", "", 0.75},
@@ -50,8 +51,8 @@ Status position_status(const SearchScore &played) {
 Label move_label(const SearchScore &played, const SearchScore &best) {
     const int played_minus_best_cp = played.centipawns - best.centipawns;
 
-    // the "losing" labels (accurate, questionable) are for positions that are at a disadvantage, the same threshold
-    // as the DISADVANTAGE / LOSING status, not for every score <= 0
+    // the "losing" labels (accurate, questionable) are for positions that are at a disadvantage, the same
+    // threshold as the DISADVANTAGE / LOSING status, not for every score <= 0
     const bool losing_position = played.centipawns < -ADVANTAGE_ABOVE_CP;
 
     if (played.mate_in_moves < 0) { // the player is getting mated

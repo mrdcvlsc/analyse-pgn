@@ -50,9 +50,9 @@ std::string to_uci_move(std::string move) {
 }
 
 // --stop-at-score: a game is decided once the player who just moved has a forced mate, or the score of the move
-// played reaches the limit. a mate that the engine's best move would have forced, but the player missed, leaves the
-// game open, and so does a move that allows the opponent a mate: the opponent can still miss it, and if they play
-// it, the analysis stops on their move. prints why the analysis stops.
+// played reaches the limit. a mate that the engine's best move would have forced, but the player missed, leaves
+// the game open, and so does a move that allows the opponent a mate: the opponent can still miss it, and if they
+// play it, the analysis stops on their move. prints why the analysis stops.
 bool game_is_decided(const SearchScore &played, int stop_at_score_cp, bool white_to_move, int move_number) {
     if (played.mate_in_moves > 0) {
         std::cout << "\nforced mate found on move " << move_number << ", skipping the rest of this game\n";
@@ -62,8 +62,9 @@ bool game_is_decided(const SearchScore &played, int stop_at_score_cp, bool white
     if (std::abs(played.centipawns) >= stop_at_score_cp) {
         const int white_view_cp = white_to_move ? played.centipawns : -played.centipawns;
 
-        std::cout << "\nscore reached " << pawns_text(white_view_cp, true) << " pawns from white's point of view on move "
-                  << move_number << ", skipping the rest of this game\n";
+        std::cout << "\nscore reached " << pawns_text(white_view_cp, true)
+                  << " pawns from white's point of view on move " << move_number
+                  << ", skipping the rest of this game\n";
         return true;
     }
 
@@ -71,7 +72,7 @@ bool game_is_decided(const SearchScore &played, int stop_at_score_cp, bool white
 }
 
 // --min-loss: a move that is less than `min_loss_cp` centipawns worse than the engine's best move is left
-// unannotated. a move involving a forced mate is always annotated, because a centipawn loss is not meaningful for it.
+// unannotated. a move involving a forced mate is always annotated, because a centipawn loss says nothing about it.
 bool is_worth_annotating(const SearchScore &played, const SearchScore &best, int min_loss_cp) {
     const bool mate_involved = played.mate_in_moves != 0 || best.mate_in_moves != 0;
 
@@ -84,8 +85,9 @@ GameAnalysis analyse_game(const ChessGame &game, const Search &search, const Ana
     GameAnalysis analysis;
     analysis.annotations.resize(game.moves.size());
 
-    const auto start         = start_position(game);
-    const int first_side_ply = (start.side_to_move == Side::White) ? 0 : 1; // plies are counted from white's move 1
+    const auto start = start_position(game);
+    // plies are counted from white's move 1
+    const int first_side_ply = (start.side_to_move == Side::White) ? 0 : 1;
 
     // the moves played so far are appended to this command, it is sent for every search
     std::string position_command = "position " + start.uci_text + " moves";
@@ -122,8 +124,8 @@ GameAnalysis analyse_game(const ChessGame &game, const Search &search, const Ana
             player.centipawns.push_back(played.centipawns);
 
             if (is_worth_annotating(played, best.score, options.min_loss_cp)) {
-                analysis.annotations[ply] = annotate_move(
-                    {move, played, best, assessed, white_to_move}, options.move_symbols, options.eval_format);
+                analysis.annotations[ply] = annotate_move({move, played, best, assessed, white_to_move},
+                    options.move_symbols, options.eval_format);
             }
 
             // --stop-at-score: the game is decided, stop analysing the rest of it. the remaining moves stay in the

@@ -34,9 +34,9 @@ enum class Status : std::uint8_t {
 
 // everything apgn writes or counts for a label, kept in one table
 struct LabelInfo {
-    const char *text;   // apgn's words, e.g. "blunder !??"
-    const char *nag;    // the standard move NAG, e.g. "$4", or "" for none
-    double weight;      // the label's share of a perfect move in the accuracy statistic
+    const char *text; // apgn's words, e.g. "blunder !??"
+    const char *nag;  // the standard move NAG, e.g. "$4", or "" for none
+    double weight;    // the label's share of a perfect move in the accuracy statistic
 };
 
 const LabelInfo &info(Label label);

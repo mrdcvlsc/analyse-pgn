@@ -2,8 +2,8 @@
 
 #include <filesystem>
 
-// a file that is written under a temporary name in its own folder, and gets its real name once it is complete. a run
-// that fails or is stopped never leaves half a file, and keeps the file of an earlier run.
+// a file that is written under a temporary name in its own folder, and gets its real name once it is complete. a
+// run that fails or is stopped never leaves half a file, and keeps the file of an earlier run.
 class OutputFile {
   public:
     explicit OutputFile(const std::filesystem::path &path);

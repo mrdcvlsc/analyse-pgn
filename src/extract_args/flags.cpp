@@ -21,7 +21,9 @@ const int MAX_MOVE_NUMBER = 10'000;
         "invalid " + flag.substr(2) + " value '" + printable(value) + "' given in the flag " + flag);
 }
 
-[[noreturn]] void throw_out_of_range(const std::string &flag, const std::string &value, const std::string &min,
+[[noreturn]] void throw_out_of_range(const std::string &flag,
+    const std::string &value,
+    const std::string &min,
     const std::string &max) {
     throw std::invalid_argument(
         flag + " " + value + ": the value of " + flag + " must be between " + min + " and " + max);
@@ -78,9 +80,14 @@ int read_centipawns(const std::string &flag, const std::string &value, int min_c
 
 using Lines = std::vector<std::string>;
 
-Flag number_flag(const std::string &name, const Lines &description, const std::string &shown_name,
-    int AnalysisOptions::*option, int min, int max, const std::string &default_note = "",
-    bool default_depends_on_system = false) {
+Flag number_flag(const std::string &name,
+    const Lines &description,
+    const std::string &shown_name,
+    int AnalysisOptions::*option,
+    int min,
+    int max,
+    const std::string &default_note = "",
+    bool default_depends_on_system  = false) {
     return {name, "[N]", description, shown_name, std::to_string(min) + " to " + std::to_string(max), default_note,
         default_depends_on_system,
         [=](Arguments &arguments, const std::string &value) {
@@ -90,8 +97,13 @@ Flag number_flag(const std::string &name, const Lines &description, const std::s
 }
 
 // `off_text` is shown for a value of 0 when it is not empty
-Flag pawns_flag(const std::string &name, const Lines &description, const std::string &shown_name,
-    int AnalysisOptions::*option, int min_cp, int max_cp, const std::string &default_note,
+Flag pawns_flag(const std::string &name,
+    const Lines &description,
+    const std::string &shown_name,
+    int AnalysisOptions::*option,
+    int min_cp,
+    int max_cp,
+    const std::string &default_note,
     const std::string &off_text = "") {
     return {name, "[N]", description, shown_name,
         pawns_text(min_cp) + " to " + pawns_text(max_cp) + " pawns, up to two decimals", default_note, false,
@@ -104,13 +116,15 @@ Flag pawns_flag(const std::string &name, const Lines &description, const std::st
         }};
 }
 
-template <typename Enum>
-using Choices = std::vector<std::pair<std::string, Enum>>;
+template <typename Enum> using Choices = std::vector<std::pair<std::string, Enum>>;
 
 // a flag with a few words as its values, in any letter case
 template <typename Enum>
-Flag choice_flag(const std::string &name, const Lines &description, const std::string &shown_name,
-    Enum AnalysisOptions::*option, const Choices<Enum> &choices) {
+Flag choice_flag(const std::string &name,
+    const Lines &description,
+    const std::string &shown_name,
+    Enum AnalysisOptions::*option,
+    const Choices<Enum> &choices) {
     std::string value_hint;
     for (const auto &[word, choice] : choices) {
         value_hint += (value_hint.empty() ? "[" : "|") + word;
@@ -144,8 +158,8 @@ Flag choice_flag(const std::string &name, const Lines &description, const std::s
 
 const Choices<Side> SIDES = {{"both", Side::Both}, {"white", Side::White}, {"black", Side::Black}};
 
-const Choices<OutputMode> OUTPUT_MODES = {
-    {"std", OutputMode::Std}, {"apgn", OutputMode::Apgn}, {"both", OutputMode::Both}};
+const Choices<OutputMode> OUTPUT_MODES = {{"std", OutputMode::Std}, {"apgn", OutputMode::Apgn},
+    {"both", OutputMode::Both}};
 
 Flag engine_flag() {
     const std::string name = "--engine";
@@ -172,12 +186,13 @@ const std::vector<Flag> &all_flags() {
             &AnalysisOptions::player_filter, SIDES),
 
         pawns_flag("--min-loss",
-            {"do not annotate a move that is less than N pawns worse", "than the engine's best move; a move involving a",
-                "forced mate is always annotated."},
+            {"do not annotate a move that is less than N pawns worse",
+                "than the engine's best move; a move involving a", "forced mate is always annotated."},
             "minimum loss annotated", &AnalysisOptions::min_loss_cp, 0, 1'000, "annotate every analysed move"),
 
         pawns_flag("--stop-at-score",
-            {"stop analysing a game once its score reaches +N or", "-N pawns, or the player who moved has a forced",
+            {"stop analysing a game once its score reaches +N or",
+                "-N pawns, or the player who moved has a forced",
                 "mate; the moves after it are left unannotated."},
             "stop at score", &AnalysisOptions::stop_at_score_cp, 1, 10'000, "analyse every move", "off"),
 
@@ -186,18 +201,20 @@ const std::vector<Flag> &all_flags() {
             &AnalysisOptions::move_symbols, OUTPUT_MODES),
 
         choice_flag("--eval-format",
-            {"how to write the score of a move: a", "standard [%eval] tag, apgn's own text,", "or both."}, "eval format",
-            &AnalysisOptions::eval_format, OUTPUT_MODES),
+            {"how to write the score of a move: a", "standard [%eval] tag, apgn's own text,", "or both."},
+            "eval format", &AnalysisOptions::eval_format, OUTPUT_MODES),
 
         number_flag("--analyse-start-on-move",
-            {"the first move that is analysed, the", "moves before it are left unannotated."}, "start analysis on move",
-            &AnalysisOptions::start_on_move, 0, MAX_MOVE_NUMBER, "0 and 1 are both the first move"),
+            {"the first move that is analysed, the", "moves before it are left unannotated."},
+            "start analysis on move", &AnalysisOptions::start_on_move, 0, MAX_MOVE_NUMBER,
+            "0 and 1 are both the first move"),
 
         number_flag("--analyse-until-move", {"the last move that is analysed."}, "analyse until move",
             &AnalysisOptions::until_move, 1, MAX_MOVE_NUMBER, "every move of any real game"),
 
         number_flag("--depth",
-            {"how deep the chess engine searches: a larger number", "gives a better analysis, but takes more time."},
+            {"how deep the chess engine searches: a larger number",
+                "gives a better analysis, but takes more time."},
             "depth", &AnalysisOptions::depth, 1, 100),
 
         number_flag("--threads",
@@ -206,8 +223,8 @@ const std::vector<Flag> &all_flags() {
             "threads", &AnalysisOptions::thread_count, 1, 1'024, "~75% of the CPU's threads", true),
 
         number_flag("--hash-size",
-            {"the size of the chess engine's hash table, in megabytes", "(MB). An engine can allow less."}, "hash size",
-            &AnalysisOptions::hash_size_mb, 1, 33'554'432),
+            {"the size of the chess engine's hash table, in megabytes", "(MB). An engine can allow less."},
+            "hash size", &AnalysisOptions::hash_size_mb, 1, 33'554'432),
     };
 
     return flags;

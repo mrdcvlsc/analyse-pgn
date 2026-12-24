@@ -9,8 +9,7 @@
 
 PgnExtractLog::PgnExtractLog()
     : path_(std::filesystem::temp_directory_path() /
-            ("apgn-pgn-extract-" + std::to_string(std::random_device{}()) + ".log")) {
-}
+            ("apgn-pgn-extract-" + std::to_string(std::random_device{}()) + ".log")) {}
 
 PgnExtractLog::~PgnExtractLog() {
     std::error_code ignored; // nothing useful can be done about a temporary file that cannot be deleted

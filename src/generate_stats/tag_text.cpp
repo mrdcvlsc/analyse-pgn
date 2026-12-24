@@ -63,8 +63,8 @@ std::string tag_text(const std::string &pgn_value) {
     std::string text;
 
     for (std::size_t i = 0; i < pgn_value.size(); i++) {
-        const bool escaped =
-            pgn_value[i] == '\\' && i + 1 < pgn_value.size() && (pgn_value[i + 1] == '"' || pgn_value[i + 1] == '\\');
+        const bool escaped = pgn_value[i] == '\\' && i + 1 < pgn_value.size() &&
+                             (pgn_value[i + 1] == '"' || pgn_value[i + 1] == '\\');
 
         if (escaped) {
             i++;

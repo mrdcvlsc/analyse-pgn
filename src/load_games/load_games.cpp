@@ -24,9 +24,9 @@ LoadedGames load_games(const std::filesystem::path &pgn_file) {
     const auto shown_name = printable(pgn_file);
     std::cout << "converting '" << shown_name << "' to long algebraic notation...\n";
 
-    // pgn-extract leaves out a game it cannot read (an illegal move in it) and still exits with 0. its messages go to a
-    // file so apgn can count those games; boost opens the file itself, so its path is not limited to the characters of
-    // a narrow code page.
+    // pgn-extract leaves out a game it cannot read (an illegal move in it) and still exits with 0. its messages go
+    // to a file so apgn can count those games; boost opens the file itself, so its path is not limited to the
+    // characters of a narrow code page.
     const PgnExtractLog log;
 
     asio::io_context ctx;
@@ -48,8 +48,8 @@ LoadedGames load_games(const std::filesystem::path &pgn_file) {
     const auto report   = parse_report(log.show());
 
     if (exit_code) {
-        throw std::runtime_error("pgn-extract returned exit code " + std::to_string(exit_code) + " while reading '" +
-                                 shown_name + "', the games in it could not be loaded");
+        throw std::runtime_error("pgn-extract returned exit code " + std::to_string(exit_code) +
+                                 " while reading '" + shown_name + "', the games in it could not be loaded");
     }
 
     // end-of-file (a broken pipe on windows) is how reading everything pgn-extract writes ends

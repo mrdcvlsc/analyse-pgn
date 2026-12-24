@@ -16,17 +16,19 @@
 #include <string>
 #include <vector>
 
-// a running uci chess engine: the constructor starts it and sets its options, and quit() stops it. a failure to talk to
-// the engine throws std::runtime_error, and the engine cannot be used after that. the destructor stops an engine that
-// is still running.
+// a running uci chess engine: the constructor starts it and sets its options, and quit() stops it. a failure to
+// talk to the engine throws std::runtime_error, and the engine cannot be used after that. the destructor stops an
+// engine that is still running.
 class UciEngine {
   public:
-    // how long the engine may write nothing before apgn asks whether it still responds, and then how long it has to
-    // answer that. clearing a large hash table is the longest an engine is silent in normal use.
+    // how long the engine may write nothing before apgn asks whether it still responds, and then how long it has
+    // to answer that. clearing a large hash table is the longest an engine is silent in normal use.
     static constexpr std::chrono::seconds MAX_SILENCE{60};
 
     // `hash_size_mb` and `thread_count` are limited to what the engine allows
-    UciEngine(const std::filesystem::path &executable, int hash_size_mb, int thread_count,
+    UciEngine(const std::filesystem::path &executable,
+        int hash_size_mb,
+        int thread_count,
         std::chrono::milliseconds max_silence = MAX_SILENCE);
 
     UciEngine(const UciEngine &)            = delete;
@@ -35,8 +37,8 @@ class UciEngine {
     // call it before the first search of every game: the engine forgets what it knows about the game before
     void new_game();
 
-    // searches a position to `depth`, only the move `search_move` when it is not empty. `position_command` is a uci
-    // command, e.g. "position startpos moves e2e4 e7e5".
+    // searches a position to `depth`, only the move `search_move` when it is not empty. `position_command` is a
+    // uci command, e.g. "position startpos moves e2e4 e7e5".
     SearchResult search(const std::string &position_command, int depth, const std::string &search_move = "");
 
     // asks the engine to exit and gives it a few seconds, then stops it

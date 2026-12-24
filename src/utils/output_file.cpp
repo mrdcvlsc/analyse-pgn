@@ -12,7 +12,7 @@
 
 namespace {
 
-// a short name, so that its path is not longer than the one of the output file: windows limits the length of a path
+// a short name, so that its path is not longer than the one of the output file: windows limits its length
 std::string random_name() {
     std::ostringstream name;
     name << '~' << std::hex << std::setw(8) << std::setfill('0') << std::random_device{}() << ".tmp";
@@ -22,8 +22,7 @@ std::string random_name() {
 } // namespace
 
 OutputFile::OutputFile(const std::filesystem::path &path)
-    : path_(path), temporary_path_(path.parent_path() / random_name()) {
-}
+    : path_(path), temporary_path_(path.parent_path() / random_name()) {}
 
 OutputFile::~OutputFile() {
     std::error_code ignored; // it does not exist after commit()
@@ -53,6 +52,7 @@ void require_writable(const std::filesystem::path &path) {
     }
 
     if (!file_opens || !folder_opens) {
-        throw std::runtime_error("cannot write '" + printable(path) + "', check the folder and the length of its path");
+        throw std::runtime_error(
+            "cannot write '" + printable(path) + "', check the folder and the length of its path");
     }
 }

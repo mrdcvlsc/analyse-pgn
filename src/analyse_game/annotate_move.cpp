@@ -75,8 +75,7 @@ std::string annotate_move(const MoveAnalysis &analysis, OutputMode move_symbols,
 
     // in std mode the NAGs above replace apgn's own words
     if (move_symbols != OutputMode::Std) {
-        move_text +=
-            std::string(" ") + label.text + " " + assessment::status_text(analysis.assessment.status);
+        move_text += std::string(" ") + label.text + " " + assessment::status_text(analysis.assessment.status);
     }
 
     // in std mode the tag above replaces apgn's own score text

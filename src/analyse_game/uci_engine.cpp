@@ -21,8 +21,8 @@ const int MAX_LINES_PER_ANSWER = 100'000;
 
 [[noreturn]] void fail(const std::string &what_failed, const error_code &ec) {
     // end-of-file means the engine closed its output (it exited or crashed). a broken pipe means the same: windows
-    // reports a closed pipe that way instead of end-of-file, and writing to an engine that has already exited fails
-    // with it on every platform.
+    // reports a closed pipe that way instead of end-of-file, and writing to an engine that has already exited
+    // fails with it on every platform.
     if (ec == asio::error::timed_out) {
         throw std::runtime_error(what_failed + "the chess engine stopped responding");
     } else if (ec == asio::error::eof || ec == asio::error::broken_pipe) {
@@ -35,7 +35,9 @@ const int MAX_LINES_PER_ANSWER = 100'000;
 
 } // namespace
 
-UciEngine::UciEngine(const std::filesystem::path &executable, int hash_size_mb, int thread_count,
+UciEngine::UciEngine(const std::filesystem::path &executable,
+    int hash_size_mb,
+    int thread_count,
     std::chrono::milliseconds max_silence)
     : executable_(executable), max_silence_(max_silence), stdout_(ctx_), stdin_(ctx_),
       process_(ctx_.get_executor(), to_process_path(executable), {}, process::process_stdio{stdin_, stdout_, {}}) {
@@ -59,8 +61,8 @@ UciEngine::UciEngine(const std::filesystem::path &executable, int hash_size_mb, 
         }
     }
 
-    // stockfish 11 scores a position higher for the player who is to move by default (contempt 24), which would make
-    // the scores of the two players disagree
+    // stockfish 11 scores a position higher for the player who is to move by default (contempt 24), which would
+    // make the scores of the two players disagree
     set_option("Contempt", 0);
 
     // threads first: a change of the number of threads makes the engine clear its hash table again
@@ -74,8 +76,8 @@ UciEngine::UciEngine(const std::filesystem::path &executable, int hash_size_mb, 
 }
 
 bool UciEngine::set_option(const std::string &name, int value) {
-    const auto option = std::find_if(
-        options_.begin(), options_.end(), [&](const UciOption &candidate) { return candidate.name == name; });
+    const auto option = std::find_if(options_.begin(), options_.end(),
+        [&](const UciOption &candidate) { return candidate.name == name; });
 
     if (option == options_.end()) {
         return false;
@@ -108,8 +110,7 @@ void UciEngine::new_game() {
     }
 }
 
-SearchResult UciEngine::search(
-    const std::string &position_command, int depth, const std::string &search_move) {
+SearchResult UciEngine::search(const std::string &position_command, int depth, const std::string &search_move) {
     send(position_command, "error sending the position to the engine: ");
 
     const auto go_command =
@@ -194,8 +195,7 @@ void UciEngine::send(const std::string &command, const std::string &what_failed)
 
 std::string UciEngine::read_line(const std::string &what_failed) {
     std::optional<error_code> result;
-    asio::async_read_until(
-        stdout_, stdout_buffer_, '\n', [&](const error_code &ec, std::size_t) { result = ec; });
+    asio::async_read_until(stdout_, stdout_buffer_, '\n', [&](const error_code &ec, std::size_t) { result = ec; });
 
     if (!completes_in_time(result)) {
         // uci engines answer `isready` at any time, also while they search, so this tells a search that takes long

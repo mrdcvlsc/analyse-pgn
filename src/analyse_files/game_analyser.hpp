@@ -6,8 +6,8 @@
 #include <filesystem>
 #include <optional>
 
-// analyses games with one engine, which is started again after a failure. when it keeps failing, the games after that
-// are not tried any more.
+// analyses games with one engine, which is started again after a failure. when it keeps failing, the games after
+// that are not tried any more.
 class GameAnalyser {
   public:
     // starts the engine, throws std::runtime_error when it does not work

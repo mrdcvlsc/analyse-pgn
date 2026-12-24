@@ -15,8 +15,8 @@ struct PlayerAnalysis {
 
 // what apgn found out about one game
 struct GameAnalysis {
-    // everything written after each move: its NAGs, its comment and the engine's best-move variation. "" for a move
-    // that gets none of it.
+    // everything written after each move: its NAGs, its comment and the engine's best-move variation. "" for a
+    // move that gets none of it.
     std::vector<std::string> annotations;
 
     std::array<PlayerAnalysis, 2> players; // white, black

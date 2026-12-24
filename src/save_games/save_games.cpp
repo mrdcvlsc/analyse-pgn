@@ -33,8 +33,9 @@ static std::size_t count_games(const std::filesystem::path &pgn_file) {
     return games;
 }
 
-std::size_t save_games(
-    const std::filesystem::path &output_file, const std::string &long_algebraic_games, std::size_t game_count) {
+std::size_t save_games(const std::filesystem::path &output_file,
+    const std::string &long_algebraic_games,
+    std::size_t game_count) {
     const auto shown_name = printable(output_file);
     std::cout << "converting the analysed games to pgn...\n";
     DEBUG_LOG("ANALYSED GAMES: " + long_algebraic_games);
@@ -45,8 +46,9 @@ std::size_t save_games(
     asio::io_context ctx;
     asio::writable_pipe pipe_stdin{ctx};
 
-    // with --output nothing goes to its standard output. it must not inherit apgn's: windows cannot start a program that
-    // is given one handle twice, and a program that starts apgn may have used one for both output and errors.
+    // with --output nothing goes to its standard output. it must not inherit apgn's: windows cannot start a
+    // program that is given one handle twice, and a program that starts apgn may have used one for both output and
+    // errors.
     process::process pgn_extract(ctx.get_executor(), to_process_path(pgn_extract_path()),
         {"-WsanPNBRQK", "--output", to_file_argument(output.temporary_path())},
         process::process_stdio{pipe_stdin, nullptr, to_process_path(log.path())});
@@ -63,9 +65,9 @@ std::size_t save_games(
     log.show();
 
     if (exit_code || write_ec) {
-        throw std::runtime_error("pgn-extract could not write '" + shown_name + "' (exit code " +
-                                 std::to_string(exit_code) + (write_ec ? ", " + write_ec.message() : std::string()) +
-                                 "), the analysed games were not saved");
+        throw std::runtime_error(
+            "pgn-extract could not write '" + shown_name + "' (exit code " + std::to_string(exit_code) +
+            (write_ec ? ", " + write_ec.message() : std::string()) + "), the analysed games were not saved");
     }
 
     // pgn-extract leaves out a game it cannot read (an illegal move in it) and still exits with 0
