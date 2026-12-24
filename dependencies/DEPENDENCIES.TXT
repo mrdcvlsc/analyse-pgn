@@ -1,8 +1,19 @@
-THIS PROGRAM USES OTHER PROGRAMS THAT WAS DEVELOPED/CREATED BY OTHER DEVELOPERS/GROUP OF DEVELOPERS
-ALL OF THIS DEPENDENCIES ARE STATED BELOW, AND ALL OF THEM ARE UNDER THE SOFTWARE LICENSE GPLv3 or
-GNU General Public License, hence this software(analyse-pgn) IS ALSO UNDER THE GPLv3 license
+apgn (analyse-pgn) is licensed under the GPLv3, see LICENSE. It uses this software of other developers:
 
-stockfish11  - https://stockfishchess.org/download/
+Programs that apgn runs, distributed with it
 
-You can get the full source of pgn-extract and uci-analyse in this link
-pgn-extract (Version 21-02) - https://www.cs.kent.ac.uk/people/staff/djb/pgn-extract/
+  Stockfish 11 - the default chess engine, bin/engines
+      license: GPLv3 (bin/engines/Copying.txt)
+      source:  https://github.com/official-stockfish/Stockfish
+      The checksums of the two programs in this repository are in bin/engines/SHA256SUMS. Check them with
+      "sha256sum -c SHA256SUMS" in that folder.
+
+  pgn-extract 21-02 - reads and writes the pgn files, dependencies/pgn-extract
+      license: GPLv3 or later (dependencies/pgn-extract/COPYING)
+      source:  https://www.cs.kent.ac.uk/people/staff/djb/pgn-extract/
+      changes: MODIFICATIONS.TXT
+
+Libraries that apgn is built with, downloaded by CMake (the versions are pinned in CMakeLists.txt)
+
+  Boost 1.89.0 - https://www.boost.org, Boost Software License 1.0
+  glaze 6.0.1  - https://github.com/stephenberry/glaze, MIT License

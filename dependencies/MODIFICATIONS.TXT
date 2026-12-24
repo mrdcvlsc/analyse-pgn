@@ -1,5 +1,5 @@
-uci-analyser and pgn-extract have some modifications, all of theme are stated below
+How dependencies/pgn-extract differs from the original pgn-extract 21-02:
 
-1.) pgn-extract  ->  removed the 'test' folder
-
-2.) added a CMakeLists.txt file
+1.) the 'test' folder is removed
+2.) a CMakeLists.txt is added. It puts the program where apgn looks for it, and on Windows it gives the program a
+    manifest that makes UTF-8 its code page, so that it can open files with any name
