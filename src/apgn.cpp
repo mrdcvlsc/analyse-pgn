@@ -10,6 +10,7 @@
 #include "save_games/save_games.hpp"
 #include "utils/get_exe_dir.hpp"
 #include "utils/logger.hpp"
+#include "utils/messages.hpp"
 #include "utils/process_utils.hpp"
 
 #include <csignal>
@@ -66,14 +67,14 @@ static int run_apgn(int argc, char *argv[]) {
     std::size_t unwritten_stats = 0;
 
     for (const auto &pgn_file : chess_pgn_files) {
-        std::cout << "loading chess games in " << pgn_file.string() << " file...\n";
+        std::cout << "loading chess games in " << printable(pgn_file) << " file...\n";
         auto loaded       = load_games(pgn_file);
         auto &chess_games = loaded.games;
         unread_games += loaded.unread_games;
 
         if (chess_games.empty()) {
-            std::cerr << "warning: no games found in " << pgn_file.string()
-                      << " (a game needs its moves and a result such as 1-0), skipping it\n";
+            warn("no games found in " + printable(pgn_file) +
+                 " (a game needs its moves and a result such as 1-0), skipping it");
             continue;
         }
 

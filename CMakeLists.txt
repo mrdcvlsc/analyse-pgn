@@ -63,6 +63,8 @@ add_executable(${PROJECT_NAME}
     ${CMAKE_SOURCE_DIR}/src/utils/process_utils.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/get_exe_dir.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/logger.cpp
+    ${CMAKE_SOURCE_DIR}/src/utils/messages.cpp
+    ${CMAKE_SOURCE_DIR}/src/utils/pgn_extract_log.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/pawns_text.cpp
 )
 
