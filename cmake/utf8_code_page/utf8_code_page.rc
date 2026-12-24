@@ -1,0 +1,2 @@
+// 24 is RT_MANIFEST, and 1 the id windows looks for in an executable
+1 24 "utf8_code_page.manifest"

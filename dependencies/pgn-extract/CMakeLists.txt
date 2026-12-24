@@ -13,6 +13,9 @@ add_executable(pgn-extract ${PGN_SRCS})
 
 target_compile_options(${PROJECT_NAME} PRIVATE -mtune=generic)
 
+# apgn passes it file names in UTF-8
+use_utf8_code_page(${PROJECT_NAME})
+
 # ensure output folder exists in source tree and place binary there
 file(MAKE_DIRECTORY ${CMAKE_SOURCE_DIR}/bin/pgn-extract)
 set_target_properties(pgn-extract PROPERTIES

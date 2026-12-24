@@ -16,6 +16,7 @@ set(Boost_USE_STATIC_LIBS ON)
 set(Boost_USE_STATIC_RUNTIME ON)
 
 include(cmake/warnings_as_errors.cmake)
+include(cmake/utf8_code_page.cmake)
 include(FetchContent)
 
 set(FETCHCONTENT_QUIET OFF)
@@ -76,6 +77,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     glaze::glaze
     -static -static-libgcc -static-libstdc++
 )
+use_utf8_code_page(${PROJECT_NAME})
 # shadowed and unused names in apgn's own sources (src/) are errors; dependencies are left alone
 set_warnings_as_errors_for_own_sources(${PROJECT_NAME})
 
