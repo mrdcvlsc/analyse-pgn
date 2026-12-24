@@ -13,6 +13,14 @@
 //     Scores are written as cp:<n> or mate:<n>, from the side to move.
 //     A plain `go` answers with <bestmove> and <best_score>; a
 //     `go ... searchmoves <move>` answers with <move> and <player_score>.
+//     With `exit` as <bestmove> the engine exits instead of answering.
+//
+// FAKE_ENGINE_OPTIONS
+//     The options the engine lists, separated by '|', each written like
+//     "Hash type spin default 16 min 1 max 128". None by default.
+//
+// FAKE_ENGINE_LOG
+//     Path to a file every command the engine receives is appended to.
 //
 // FAKE_ENGINE_MODE
 //     normal                 (default) behave as described above.
@@ -24,6 +32,14 @@
 //                            real engines do (e.g. Stockfish NNUE notes).
 //     info_string_bestmove   before the scored `info` line, print an
 //                            `info string` line that mentions bestmove.
+//     info_string_score      after the scored `info` line, print an
+//                            `info string` line that looks like a score.
+//     info_before_readyok    print an `info string` line before `readyok`.
+//     ignore_searchmoves     answer `go ... searchmoves` like a plain `go`.
+//     no_score               print `bestmove` without a scored `info` line.
+//     silent_search          never answer anything again after a `go`.
+//     slow_search            answer a `go` only after the next `isready`, as
+//                            an engine that searches for a long time does.
 
 #include <algorithm>
 #include <cstdlib>
@@ -94,6 +110,18 @@ std::string uci_score(const std::string &token) {
     return kind + " " + token.substr(colon + 1);
 }
 
+std::vector<std::string> split(const std::string &text, char separator) {
+    std::istringstream stream(text);
+    std::vector<std::string> parts;
+    std::string part;
+
+    while (std::getline(stream, part, separator)) {
+        parts.push_back(part);
+    }
+
+    return parts;
+}
+
 void send(const std::string &line) {
     std::cout << line << '\n' << std::flush;
 }
@@ -105,16 +133,25 @@ int main() {
     if (mode.empty()) {
         mode = "normal";
     }
-    if (mode != "normal" && mode != "exit_on_start" && mode != "no_banner" && mode != "info_string_after_pv" &&
-        mode != "info_string_bestmove") {
+
+    const std::vector<std::string> modes = {"normal", "exit_on_start", "no_banner", "info_string_after_pv",
+        "info_string_bestmove", "info_string_score", "info_before_readyok", "ignore_searchmoves", "no_score",
+        "silent_search", "slow_search"};
+
+    if (std::find(modes.begin(), modes.end(), mode) == modes.end()) {
         fail("unknown FAKE_ENGINE_MODE: " + mode);
     }
     if (mode == "exit_on_start") {
         return 0;
     }
 
-    const auto plan = load_plan(environment("FAKE_ENGINE_PLAN"));
-    int ply         = 0;
+    const auto plan     = load_plan(environment("FAKE_ENGINE_PLAN"));
+    const auto options  = split(environment("FAKE_ENGINE_OPTIONS"), '|');
+    const auto log_path = environment("FAKE_ENGINE_LOG");
+    int ply             = 0;
+
+    // slow_search: the answer to the last `go`, held back until the next `isready`
+    std::vector<std::string> held_back;
 
     if (mode != "no_banner") {
         send("Fake UCI engine for apgn tests");
@@ -128,12 +165,26 @@ int main() {
         }
         const auto &command = words[0];
 
+        if (!log_path.empty()) {
+            std::ofstream(log_path, std::ios::app) << line << '\n';
+        }
+
         if (command == "uci") {
             send("id name FakeEngine");
             send("id author apgn tests");
+            for (const auto &option : options) {
+                send("option name " + option);
+            }
             send("uciok");
         } else if (command == "isready") {
+            if (mode == "info_before_readyok") {
+                send("info string still loading");
+            }
             send("readyok");
+            for (const auto &answer : held_back) {
+                send(answer);
+            }
+            held_back.clear();
         } else if (command == "position") {
             const auto moves = std::find(words.begin(), words.end(), "moves");
             ply = (moves == words.end()) ? 0 : static_cast<int>(std::distance(moves, words.end()) - 1);
@@ -145,23 +196,50 @@ int main() {
                 continue;
             }
 
+            if (planned->second.bestmove == "exit") {
+                return 3;
+            }
+
             auto move  = planned->second.bestmove;
             auto score = planned->second.best_score;
 
             const auto searchmoves = std::find(words.begin(), words.end(), "searchmoves");
-            if (searchmoves != words.end() && std::next(searchmoves) != words.end()) {
+            if (mode != "ignore_searchmoves" && searchmoves != words.end() &&
+                std::next(searchmoves) != words.end()) {
                 move  = *std::next(searchmoves);
                 score = planned->second.player_score;
             }
 
+            std::vector<std::string> answer;
+
             if (mode == "info_string_bestmove") {
-                send("info string searching for the bestmove");
+                answer.push_back("info string searching for the bestmove");
             }
-            send("info depth 1 seldepth 1 multipv 1 score " + uci_score(score) + " nodes 1 pv " + move);
+            if (mode != "no_score") {
+                answer.push_back(
+                    "info depth 1 seldepth 1 multipv 1 score " + uci_score(score) + " nodes 1 pv " + move);
+            }
             if (mode == "info_string_after_pv") {
-                send("info string fake engine finished searching");
+                answer.push_back("info string fake engine finished searching");
             }
-            send("bestmove " + move);
+            if (mode == "info_string_score") {
+                answer.push_back("info string the score cp is not final");
+            }
+            answer.push_back("bestmove " + move);
+
+            if (mode == "silent_search") {
+                // keep reading (a write to the engine must not fail), but say nothing more
+                while (std::getline(std::cin, line)) {
+                }
+                return 0;
+            } else if (mode == "slow_search") {
+                held_back = answer;
+                continue;
+            }
+
+            for (const auto &answer_line : answer) {
+                send(answer_line);
+            }
         } else if (command == "quit") {
             return 0;
         }
