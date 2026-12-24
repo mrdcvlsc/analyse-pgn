@@ -46,8 +46,8 @@ FetchContent_MakeAvailable(glaze)
 file(MAKE_DIRECTORY ${CMAKE_SOURCE_DIR}/bin/pgn-extract)
 add_subdirectory(${CMAKE_SOURCE_DIR}/dependencies/pgn-extract)
 
-add_executable(${PROJECT_NAME}
-    ${CMAKE_SOURCE_DIR}/src/apgn.cpp
+# everything but the command line program itself, so that the unit tests can use it too
+add_library(apgn_core STATIC
     ${CMAKE_SOURCE_DIR}/src/info/display_info.cpp
     ${CMAKE_SOURCE_DIR}/src/extract_args/checks.cpp
     ${CMAKE_SOURCE_DIR}/src/extract_args/extract_args.cpp
@@ -70,19 +70,28 @@ add_executable(${PROJECT_NAME}
     ${CMAKE_SOURCE_DIR}/src/utils/pawns_text.cpp
 )
 
-target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_23)
-target_include_directories(${PROJECT_NAME} SYSTEM PUBLIC "${Boost_SOURCE_DIR}")
-target_compile_options(${PROJECT_NAME} PRIVATE -mtune=generic)
-target_link_libraries(${PROJECT_NAME} PRIVATE
+target_compile_features(apgn_core PUBLIC cxx_std_23)
+target_compile_options(apgn_core PRIVATE -mtune=generic)
+target_link_libraries(apgn_core PUBLIC
     Boost::system Boost::filesystem Boost::process
     glaze::glaze
     -static -static-libgcc -static-libstdc++
 )
+
+add_executable(${PROJECT_NAME} ${CMAKE_SOURCE_DIR}/src/apgn.cpp)
+target_compile_options(${PROJECT_NAME} PRIVATE -mtune=generic)
+target_link_libraries(${PROJECT_NAME} PRIVATE apgn_core)
 use_utf8_code_page(${PROJECT_NAME})
+
+# apgn runs pgn-extract, so building apgn builds it too
+add_dependencies(${PROJECT_NAME} pgn-extract)
+
 # shadowed and unused names in apgn's own sources (src/) are errors; dependencies are left alone
+set_warnings_as_errors_for_own_sources(apgn_core)
 set_warnings_as_errors_for_own_sources(${PROJECT_NAME})
 
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+    target_compile_options(apgn_core PRIVATE -fno-omit-frame-pointer)
     target_compile_options(${PROJECT_NAME} PRIVATE -fno-omit-frame-pointer)
 endif()
 
@@ -131,20 +140,13 @@ target_compile_features(fake_engine PRIVATE cxx_std_17)
 target_link_libraries(fake_engine PRIVATE -static -static-libgcc -static-libstdc++)
 
 # ---- unit tests ---------------------------------------------------------------
-# apgn's pure functions (move assessment, annotation text, analysed game text)
-# tested directly, without a chess engine or pgn-extract. Labelled "unit".
+# apgn's functions tested directly, without pgn-extract; the engine wrapper talks
+# to fake_engine. Labelled "unit".
 
-add_executable(unit_tests
-    ${CMAKE_SOURCE_DIR}/tests/unit/unit_tests.cpp
-    ${CMAKE_SOURCE_DIR}/src/analyse_game/assess_move.cpp
-    ${CMAKE_SOURCE_DIR}/src/analyse_game/annotate_move.cpp
-    ${CMAKE_SOURCE_DIR}/src/analyse_game/analysed_pgn.cpp
-    ${CMAKE_SOURCE_DIR}/src/utils/pawns_text.cpp
-)
-target_compile_features(unit_tests PRIVATE cxx_std_23)
-target_link_libraries(unit_tests PRIVATE -static -static-libgcc -static-libstdc++)
+add_executable(unit_tests ${CMAKE_SOURCE_DIR}/tests/unit/unit_tests.cpp)
+target_link_libraries(unit_tests PRIVATE apgn_core)
 
-add_test(NAME unit_tests COMMAND unit_tests)
+add_test(NAME unit_tests COMMAND unit_tests $<TARGET_FILE:fake_engine>)
 set_tests_properties(unit_tests PROPERTIES LABELS unit)
 
 file(GLOB APGN_REGRESSION_TESTS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/regression/test_*.cmake)
