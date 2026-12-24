@@ -1,193 +1,102 @@
 name: ci
 
-permissions:
-  contents: write
-
 on:
   push:
-    branches: [ "main", "cmake-support", "boost_v1.89-process-support-removed-uci-analyser", "static-linking", "fix/**", "feature/**", "claude-feature/**" ]
+    branches: [ "main" ]
   pull_request:
-    branches: [ "main", "claude-feature/**" ]
   release:
     types: [ "created" ]
+  workflow_dispatch: # any other branch, by hand
 
+permissions:
+  contents: read
+
+# a new push to a pull request replaces the run for the push before it
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# actions are pinned to a commit: a tag can be moved to other code later
 jobs:
   build:
-    name: build-and-test-${{ matrix.platform.os }}-${{ matrix.platform.cxx }}
+    name: build-and-test-${{ matrix.platform.os }}-${{ matrix.platform.cxx }}-${{ matrix.build.name }}
     runs-on: ${{ matrix.platform.os }}
-    defaults:
-      run:
-        shell: ${{ matrix.platform.terminal }}
-
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
 
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
         platform:
-        - { name: Windows GCC,  os: windows-latest , cc: gcc,   cxx: g++,     terminal: pwsh, gen: -G "MinGW Makefiles" }
-        - { name: Ubuntu GCC,   os: ubuntu-latest,   cc: gcc,   cxx: g++,     terminal: bash }
-        - { name: Ubuntu Clang, os: ubuntu-latest,   cc: clang, cxx: clang++, terminal: bash }
+        - { os: windows-latest, cc: gcc,   cxx: g++,     archive: apgn-windows-g++.zip,   generator: MinGW Makefiles }
+        - { os: ubuntu-latest,  cc: gcc,   cxx: g++,     archive: apgn-linux-g++.zip,     generator: Unix Makefiles }
+        - { os: ubuntu-latest,  cc: clang, cxx: clang++, archive: apgn-linux-clang++.zip, generator: Unix Makefiles }
         build:
-        - { type: Debug }
+        - { type: Debug,   name: debug }
+        - { type: Release, name: release }
 
+    # every command below reads the same in PowerShell (Windows) and bash (Linux)
     steps:
-    - name: checkout
-      uses: actions/checkout@v5
+    - name: Check out the repository
+      uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-    - name: Set up Clang
-      if: matrix.platform.os == 'ubuntu-latest'
-      uses: egor-tensin/setup-clang@v1
+    - name: Install clang
+      if: matrix.platform.cc == 'clang'
+      uses: egor-tensin/setup-clang@ef434b41eb33a70396fb336b1bae39c76d740c3d # v1.4
       with:
         version: 21
         platform: x64
 
-    - name: Linux Allow Executable To Execute
-      if: matrix.platform.os == 'ubuntu-latest'
-      run: chmod +x bin/engines/stockfish
+    - name: Configure
+      run: cmake -S . -B build -G "${{ matrix.platform.generator }}" -DCMAKE_BUILD_TYPE=${{ matrix.build.type }} -DCMAKE_C_COMPILER=${{ matrix.platform.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.platform.cxx }}
 
-    - name: Configure (CMake) - ${{ matrix.platform.name }} (${{ matrix.build.type }})
-      run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build.type }} -DCMAKE_C_COMPILER=${{ matrix.platform.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.platform.cxx }} ${{ matrix.platform.gen }}
+    - name: Build
+      run: cmake --build build --parallel 4
 
-    - name: Build (CMake) - ${{ matrix.platform.name }} (${{ matrix.build.type }})
-      run: cmake --build build --config ${{ matrix.build.type }}
+    # unit tests, the analysis of the sample game, and the regression tests (tests/regression/test_*.cmake)
+    - name: Test
+      run: ctest --test-dir build --output-on-failure
 
-    - name: Run tests (CTest) - (${{ matrix.build.type }}) - ${{ matrix.platform.name }}
-      if: matrix.platform.os == 'ubuntu-latest'
-      run: |
-        CTEST_OUTPUT_ON_FAILURE=1 ctest --test-dir build -C Debug -LE regression
+    - name: Show the output of the tests
+      if: always()
+      run: cmake -E cat build/Testing/Temporary/LastTest.log
 
-    - name: Run tests (CTest) - (${{ matrix.build.type }}) - ${{ matrix.platform.name }}
-      if: matrix.platform.os == 'windows-latest'
-      run: |
-        $env:CTEST_OUTPUT_ON_FAILURE=1; ctest --test-dir build -C Debug -LE regression
+    - name: Check that the release has the version of apgn
+      if: github.event_name == 'release'
+      env:
+        RELEASE_TAG: ${{ github.event.release.tag_name }}
+      run: cmake -DDIST_DIR=build/dist -P cmake/check_release_version.cmake
 
-    - name: Show test program output - Linux
-      if: matrix.platform.os == 'ubuntu-latest'
-      run: |
-        echo "=== Program Test Output ==="
-        cat Testing/Temporary/LastTest.log
-      working-directory: build
-
-    - name: Show test program output - Windows
-      if: matrix.platform.os == 'windows-latest'
-      run: |
-        Write-Host "=== Program Test Output ==="
-        Get-Content Testing/Temporary/LastTest.log
-      working-directory: build
-
-    - name: Check output files content - Linux
-      if: matrix.platform.os == 'ubuntu-latest'
-      continue-on-error: true
-      run: |
-        echo "=== Contents of analyzed-first.pgn ==="
-        cat ./build/sample/analyzed-first.pgn
-        echo "=== Contents of analyzed-stats-first.json ==="
-        cat ./build/sample/analyzed-stats-first.json
-
-    - name: Check output files content - Windows
-      if: matrix.platform.os == 'windows-latest'
-      continue-on-error: true
-      run: |
-        Write-Host "=== Contents of analyzed-first.pgn ==="
-        Get-Content ./build/sample/analyzed-first.pgn
-        Write-Host "=== Contents of analyzed-stats-first.json ==="
-        Get-Content ./build/sample/analyzed-stats-first.json
-
-    - name: Verify expected output files (CMake script) - Linux
-      if: matrix.platform.os == 'ubuntu-latest'
-      run: |
-        cmake -P cmake/check_outputs.cmake -DPROJECT_SOURCE_DIR=${{ github.workspace }}
-
-    - name: Verify expected output files (CMake script) - Windows
-      if: matrix.platform.os == 'windows-latest'
-      run: |
-        cmake -P cmake/check_outputs.cmake -DPROJECT_SOURCE_DIR=${{ github.workspace }}
-
-    # Bug regression tests: tests/regression/test_*.cmake (see CMakeLists.txt).
-    - name: Regression tests (CTest) - (${{ matrix.build.type }}) - ${{ matrix.platform.name }}
-      run: ctest --test-dir build -C ${{ matrix.build.type }} -L regression --output-on-failure
-
-  release:
-    name: build-and-upload-release-${{ matrix.platform.os }}-${{ matrix.platform.cxx }}
-    runs-on: ${{ matrix.platform.os }}
-    defaults:
-      run:
-        shell: ${{ matrix.platform.terminal }}
-
-    if: github.event_name == 'release' && github.event.action == 'created'
-
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        platform:
-        - { name: Windows GCC,  os: windows-latest , cc: gcc,   cxx: g++ ,     packed: apgn-windows-g++.zip,   terminal: pwsh, gen: -G "MinGW Makefiles" }
-        - { name: Ubuntu GCC,   os: ubuntu-latest,   cc: gcc,   cxx: g++ ,     packed: apgn-linux-g++.zip,     terminal: bash }
-        - { name: Ubuntu Clang, os: ubuntu-latest,   cc: clang, cxx: clang++ , packed: apgn-linux-clang++.zip, terminal: bash }
-        build:
-        - { name: debug,   type: Debug }
-        - { name: release, type: Release }
-    steps:
-    - name: checkout
-      uses: actions/checkout@v5
-
-    - name: Set up Clang
-      if: matrix.platform.os == 'ubuntu-latest'
-      uses: egor-tensin/setup-clang@v1
-      with:
-        version: 21
-        platform: x64
-
-    - name: Linux Allow Executable To Execute
-      if: matrix.platform.os == 'ubuntu-latest'
-      run: chmod +x bin/engines/stockfish
-
-    - name: Configure (CMake) - ${{ matrix.platform.name }} (${{ matrix.build.type }})
-      run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build.type }} -DCMAKE_C_COMPILER=${{ matrix.platform.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.platform.cxx }} ${{ matrix.platform.gen }}
-
-    - name: Build (CMake) - ${{ matrix.platform.name }} (${{ matrix.build.type }})
-      run: cmake --build build --config ${{ matrix.build.type }}
-
-    - name: Run tests  (CTest) - (${{ matrix.build.type }}) - ${{ matrix.platform.name }}
-      if: matrix.platform.os == 'ubuntu-latest'
-      run: |
-        cmake --build build --config ${{ matrix.build.type }} --target test
-        CTEST_OUTPUT_ON_FAILURE=1 ctest --test-dir build -C ${{ matrix.build.type }}
-
-    - name: Run tests  (CTest) - (${{ matrix.build.type }}) - ${{ matrix.platform.name }}
-      if: matrix.platform.os == 'windows-latest'
-      run: |
-        cmake --build build --config ${{ matrix.build.type }} --target test
-        $env:CTEST_OUTPUT_ON_FAILURE=1; ctest --test-dir build -C ${{ matrix.build.type }}
-
-    - name: Show test program output (${{ matrix.build.type }}) - ${{ matrix.platform.name }}
-      if: matrix.platform.os == 'ubuntu-latest'
-      run: |
-        echo "=== Program Test Output ==="
-        cat Testing/Temporary/LastTest.log
-      working-directory: build
-
-    - name: Show test program output (${{ matrix.build.type }}) - ${{ matrix.platform.name }}
-      if: matrix.platform.os == 'windows-latest'
-      run: |
-        Write-Host "=== Program Test Output ==="
-        Get-Content Testing/Temporary/LastTest.log
-      working-directory: build
-
-    - name: Delete output file from test
-      run: cmake -P cmake/delete_outputs.cmake -DPROJECT_SOURCE_DIR=${{ github.workspace }}
-
-    - name: Package for (${{ matrix.build.type }})
+    - name: Create the release archive
       run: cmake --build build --target package_for_release
 
-    - name: upload zip to release assets
-      uses: actions/upload-release-asset@v1
+    - name: Name the archive after the kind of build
+      run: cmake -E rename build/${{ matrix.platform.archive }} build/${{ matrix.build.name }}-${{ matrix.platform.archive }}
+
+    - name: Keep the archive for the release job
+      if: github.event_name == 'release'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        upload_url: ${{ github.event.release.upload_url }}
-        asset_path: ./${{ matrix.platform.packed }}
-        asset_name: ${{ matrix.build.name }}-${{ matrix.platform.packed }}
-        asset_content_type: application/zip
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        name: ${{ matrix.build.name }}-${{ matrix.platform.archive }}
+        path: build/${{ matrix.build.name }}-${{ matrix.platform.archive }}
+        if-no-files-found: error
+
+  # the only job that may write to the repository, and it runs none of its code
+  release:
+    name: upload-release-archives
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - name: Get the archives of every build
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        path: archives
+        merge-multiple: true
+
+    - name: Add the archives to the release
+      uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+      with:
+        files: archives/*.zip
+        fail_on_unmatched_files: true
