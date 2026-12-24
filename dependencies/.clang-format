@@ -1,0 +1,3 @@
+# third-party code keeps its own format
+DisableFormat: true
+SortIncludes: Never

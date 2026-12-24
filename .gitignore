@@ -31,17 +31,15 @@
 *.out
 *.app
 
-apgn
-bin/analyse
-bin/pgn-extract
+# where older builds put apgn and pgn-extract
+/apgn
+/bin/pgn-extract
+
+# what apgn writes next to a pgn file
+analyzed-*.pgn
+analyzed-stats-*.json
 
 # others
-
-*.stats.txt
-*.analyzed.pgn
-
-*/analyzed-first.pgn
-*/analyzed-stats-first.json
 build
 build-release
 .cache

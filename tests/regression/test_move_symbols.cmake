@@ -4,7 +4,7 @@
 
 include(${CMAKE_CURRENT_LIST_DIR}/common.cmake)
 
-foreach(name first second plain nags both)
+foreach(name first second plain apgn both)
     write_file("${WORK_DIR}/${name}.pgn" "${SCHOLARS_MATE_PGN}")
 endforeach()
 
@@ -95,7 +95,6 @@ assert_matches("${analysed}" "Qxf7#[ \n]+\\$16[ \n]+{" "4. Qxf7#: white slightly
 
 apgn_run(result output ENV ${first_env} ARGS --engine "${FAKE_ENGINE}" plain.pgn)
 assert_equal("${result}" "0" "apgn should succeed without the flag")
-write_file("${WORK_DIR}/apgn.pgn" "${SCHOLARS_MATE_PGN}")
 apgn_run(result output ENV ${first_env} ARGS --engine "${FAKE_ENGINE}" --move-symbols apgn apgn.pgn)
 assert_equal("${result}" "0" "apgn should succeed with --move-symbols apgn")
 

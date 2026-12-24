@@ -16,10 +16,9 @@ target_compile_options(${PROJECT_NAME} PRIVATE -mtune=generic)
 # apgn passes it file names in UTF-8
 use_utf8_code_page(${PROJECT_NAME})
 
-# ensure output folder exists in source tree and place binary there
-file(MAKE_DIRECTORY ${CMAKE_SOURCE_DIR}/bin/pgn-extract)
+# apgn looks for it in this folder next to itself
 set_target_properties(pgn-extract PROPERTIES
-  RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin/pgn-extract
+  RUNTIME_OUTPUT_DIRECTORY ${APGN_DIST_DIR}/bin/pgn-extract
 )
 
 # copy license to output binary directory

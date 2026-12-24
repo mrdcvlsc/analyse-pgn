@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.28)
-project(apgn LANGUAGES C CXX)
 
-set(VERBOSE 1)
+# the version `apgn --version` shows; the release workflow checks that a release has the same one
+project(apgn VERSION 2.0.8 LANGUAGES C CXX)
+
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,23 +11,26 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(BUILD_SHARED_LIBS OFF)
 
-set(BOOST_ENABLE_CMAKE ON)
-set(BOOST_INCLUDE_LIBRARIES system filesystem process asio)
-set(Boost_USE_STATIC_LIBS ON)
-set(Boost_USE_STATIC_RUNTIME ON)
-
 include(cmake/warnings_as_errors.cmake)
 include(cmake/utf8_code_page.cmake)
 include(FetchContent)
 
+# apgn and everything it needs to run: its bin folder has to be next to it. the source tree is left alone, and every
+# build folder (debug, release) has its own.
+set(APGN_DIST_DIR ${CMAKE_BINARY_DIR}/dist)
+
+# ---- dependencies --------------------------------------------------------------
+# downloads are pinned to their content: the archive by its checksum, the git repository by its commit
+
 set(FETCHCONTENT_QUIET OFF)
-set(FETCHCONTENT_SILENT OFF)
+set(BOOST_INCLUDE_LIBRARIES system filesystem process asio)
 
 FetchContent_Declare(
   Boost
   # .tar.xz rather than .7z: libarchive cannot convert the UTF-16 names stored in .7z
   # archives under a C/POSIX locale, which made configuring fail on such systems
   URL https://github.com/boostorg/boost/releases/download/boost-1.89.0/boost-1.89.0-cmake.tar.xz
+  URL_HASH SHA256=67acec02d0d118b5de9eb441f5fb707b3a1cdd884be00ca24b9a73c995511f74
   # system headers: warnings inside Boost do not fail apgn's warnings-as-errors build of its own sources
   SYSTEM
 )
@@ -36,15 +40,15 @@ FetchContent_MakeAvailable(Boost)
 FetchContent_Declare(
   glaze
   GIT_REPOSITORY https://github.com/stephenberry/glaze.git
-  GIT_TAG v6.0.1
-  GIT_SHALLOW TRUE
+  GIT_TAG f6a1977fb43ab144490a5977792de92febdd7495 # v6.0.1
   SYSTEM
 )
 
 FetchContent_MakeAvailable(glaze)
 
-file(MAKE_DIRECTORY ${CMAKE_SOURCE_DIR}/bin/pgn-extract)
 add_subdirectory(${CMAKE_SOURCE_DIR}/dependencies/pgn-extract)
+
+# ---- apgn ----------------------------------------------------------------------
 
 # everything but the command line program itself, so that the unit tests can use it too
 add_library(apgn_core STATIC
@@ -74,6 +78,7 @@ add_library(apgn_core STATIC
 )
 
 target_compile_features(apgn_core PUBLIC cxx_std_23)
+target_compile_definitions(apgn_core PRIVATE APGN_VERSION="${PROJECT_VERSION}")
 target_compile_options(apgn_core PRIVATE -mtune=generic)
 target_link_libraries(apgn_core PUBLIC
     Boost::system Boost::filesystem Boost::process
@@ -84,23 +89,44 @@ target_link_libraries(apgn_core PUBLIC
 add_executable(${PROJECT_NAME} ${CMAKE_SOURCE_DIR}/src/apgn.cpp)
 target_compile_options(${PROJECT_NAME} PRIVATE -mtune=generic)
 target_link_libraries(${PROJECT_NAME} PRIVATE apgn_core)
+set_target_properties(${PROJECT_NAME} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${APGN_DIST_DIR})
 use_utf8_code_page(${PROJECT_NAME})
 
-# apgn runs pgn-extract, so building apgn builds it too
-add_dependencies(${PROJECT_NAME} pgn-extract)
-
 # shadowed and unused names in apgn's own sources (src/) are errors; dependencies are left alone
-set_warnings_as_errors_for_own_sources(apgn_core)
-set_warnings_as_errors_for_own_sources(${PROJECT_NAME})
+set_warnings_as_errors(apgn_core)
+set_warnings_as_errors(${PROJECT_NAME})
 
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
     target_compile_options(apgn_core PRIVATE -fno-omit-frame-pointer)
     target_compile_options(${PROJECT_NAME} PRIVATE -fno-omit-frame-pointer)
 endif()
 
-set_target_properties(${PROJECT_NAME} PROPERTIES
-  RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}
+# the files that are not built: the chess engine, the sample game and the license
+add_custom_target(dist_files
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${CMAKE_SOURCE_DIR}/bin/engines ${APGN_DIST_DIR}/bin/engines
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${APGN_DIST_DIR}/pgn_samples
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/pgn_samples/first.pgn ${APGN_DIST_DIR}/pgn_samples
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/LICENSE ${APGN_DIST_DIR}
+    COMMENT "Copying the chess engine, the sample game and the license"
 )
+
+# apgn runs pgn-extract and the engine, so building apgn also puts them in place
+add_dependencies(${PROJECT_NAME} pgn-extract dist_files)
+
+# ---- release archive -----------------------------------------------------------
+
+get_filename_component(CXX_COMPILER_NAME ${CMAKE_CXX_COMPILER} NAME_WE)
+string(TOLOWER "apgn-${CMAKE_SYSTEM_NAME}-${CXX_COMPILER_NAME}.zip" ZIP_OUTPUT_FILE)
+
+add_custom_target(package_for_release
+    COMMAND ${CMAKE_COMMAND} -E tar cf ${CMAKE_BINARY_DIR}/${ZIP_OUTPUT_FILE} --format=zip
+        bin pgn_samples LICENSE $<TARGET_FILE_NAME:${PROJECT_NAME}>
+    WORKING_DIRECTORY ${APGN_DIST_DIR}
+    COMMENT "Creating ${CMAKE_BINARY_DIR}/${ZIP_OUTPUT_FILE}"
+)
+add_dependencies(package_for_release ${PROJECT_NAME})
+
+# ---- sample analysis -----------------------------------------------------------
 
 enable_testing()
 
@@ -109,27 +135,14 @@ enable_testing()
 file(COPY ${CMAKE_SOURCE_DIR}/pgn_samples/first.pgn DESTINATION ${CMAKE_BINARY_DIR}/sample)
 
 add_test(NAME run_apgn_sample
-  COMMAND $<TARGET_FILE:${PROJECT_NAME}> --player Black --threads 1 ${CMAKE_BINARY_DIR}/sample/first.pgn --depth 4 --hash-size 200
+  COMMAND $<TARGET_FILE:${PROJECT_NAME}> --player black --threads 1 ${CMAKE_BINARY_DIR}/sample/first.pgn --depth 4 --hash-size 200
 )
+set_tests_properties(run_apgn_sample PROPERTIES FIXTURES_SETUP sample_outputs)
 
-get_filename_component(CXX_COMPILER_NAME ${CMAKE_CXX_COMPILER} NAME_WE)
-string(TOLOWER "apgn-${CMAKE_SYSTEM_NAME}-${CXX_COMPILER_NAME}.zip" ZIP_OUTPUT_FILE)
-
-message("==============================")
-message("To be zipped:")
-message("${CMAKE_SOURCE_DIR}/${ZIP_OUTPUT_FILE}")
-message("${CMAKE_SOURCE_DIR}/apgn${CMAKE_EXECUTABLE_SUFFIX}")
-message("${CMAKE_SOURCE_DIR}/bin")
-message("${CMAKE_SOURCE_DIR}/pgn_samples")
-message("==============================")
-
-add_custom_target(package_for_release
-    COMMAND ${CMAKE_COMMAND} -E cmake_echo_color --blue "Creating archive for release..."
-    COMMAND ${CMAKE_COMMAND} -E tar cf "${CMAKE_SOURCE_DIR}/${ZIP_OUTPUT_FILE}" --format=zip "${CMAKE_SOURCE_DIR}/bin" "${CMAKE_SOURCE_DIR}/pgn_samples" "${CMAKE_SOURCE_DIR}/apgn${CMAKE_EXECUTABLE_SUFFIX}" "${CMAKE_SOURCE_DIR}/LICENSE"
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    COMMENT "Archiving build"
-    DEPENDS ${PROJECT_NAME}
+add_test(NAME check_sample_outputs
+  COMMAND ${CMAKE_COMMAND} -DSAMPLE_DIR=${CMAKE_BINARY_DIR}/sample -P ${CMAKE_SOURCE_DIR}/cmake/check_sample_outputs.cmake
 )
+set_tests_properties(check_sample_outputs PROPERTIES FIXTURES_REQUIRED sample_outputs)
 
 # ---- regression tests --------------------------------------------------------
 # Every tests/regression/test_*.cmake script becomes a CTest test labelled

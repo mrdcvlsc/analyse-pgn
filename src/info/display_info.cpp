@@ -52,5 +52,5 @@ void print_help() {
 
 void print_version() {
     const int pointer_bits = sizeof(void *) * 8;
-    std::cout << "apgn " << pointer_bits << "-bit : " << APGN_VERSION << "\n";
+    std::cout << "apgn " << pointer_bits << "-bit : version " << APGN_VERSION << "\n";
 }
