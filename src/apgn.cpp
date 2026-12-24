@@ -10,6 +10,7 @@
 #include "save_games/save_games.hpp"
 #include "utils/get_exe_dir.hpp"
 #include "utils/logger.hpp"
+#include "utils/process_utils.hpp"
 
 #include <csignal>
 #include <cstddef>
@@ -124,6 +125,7 @@ static int run_apgn(int argc, char *argv[]) {
 
 int main(int argc, char *argv[]) {
     try {
+        open_missing_standard_handles();
         return run_apgn(argc, argv);
     } catch (const std::exception &error) {
         // report failures (bad arguments, missing files, engine errors) instead of aborting

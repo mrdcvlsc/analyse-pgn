@@ -24,6 +24,10 @@ boost::filesystem::path to_process_path(const std::filesystem::path &path);
 // "-omine.pgn" as "write to mine.pgn"), so it is given as "./-omine.pgn"
 std::string to_file_argument(const std::filesystem::path &path);
 
+// windows: gives apgn a standard output and error when it has none (it was started without a console), since the
+// programs it starts inherit them and would not start otherwise. call it once, before anything else.
+void open_missing_standard_handles();
+
 void check_for_error(const std::string &msg, process::process &child_process, const error_code &ec);
 
 std::string readline_child_stdout(asio::streambuf &child_stdout_buf);

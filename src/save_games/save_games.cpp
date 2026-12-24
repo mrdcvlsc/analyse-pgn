@@ -57,8 +57,10 @@ std::size_t save_games(
 
     std::cout << "converting long algebraic notation games to pgn...\n";
 
+    // with --output nothing goes to its standard output. it must not inherit apgn's: windows cannot start a program that
+    // is given one handle twice, and a program that starts apgn may have used one for both output and errors.
     auto child_process = process::process(ctx.get_executor(), exe_pgn_extract,
-        {"-WsanPNBRQK", "--output", to_file_argument(output_file)}, process::process_stdio{pipe_stdin, {}, {}});
+        {"-WsanPNBRQK", "--output", to_file_argument(output_file)}, process::process_stdio{pipe_stdin, nullptr, {}});
 
     boost::system::error_code ec;
 
