@@ -6,13 +6,13 @@ A simple chess game PGN file analyser for the command-line terminal.
 
 apgn is made for complete games: games played from the standard starting position through to the last move, as they are recorded from real matches. Other kinds of PGN games, such as positions set up with `SetUp`/`FEN` tags, are not what apgn is designed for. Its move numbers (in messages and in flags like `--analyse-start-on-move`) always count from the first move in the game.
 
-This program will generate an `analyzed-<original-pgn-filename>.pgn` file, and an `analyzed-stats-<original-pgn-filename>.json` from a pgn file, next to the original file (e.g. `game.pgn` gives `analyzed-game.pgn` and `analyzed-stats-game.json`). A pgn file that has no complete game in it (moves and a result such as `1-0`) is skipped with a warning.
+This program will generate an `analyzed-<original-pgn-filename>.pgn` file, and an `analyzed-stats-<original-pgn-filename>.json` from a pgn file, next to the original file (e.g. `game.pgn` gives `analyzed-game.pgn` and `analyzed-stats-game.json`). A complete game has its moves and a result (`1-0`, `0-1`, `1/2-1/2` or `*`); other games are left out with a warning. Files of an earlier run are replaced once the new ones are complete.
 
 The `analyzed-<original-pgn-filename>.pgn` will contain the following:
 
 - a per-move variation showing the engine's best move, its score and how the game would continue, whenever the move played was not the best move. apgn searches the move played and the engine's best move separately, and the searches are not always consistent: when the move played scores better than the engine's own move, it gets the best-move label and no variation is written.
 
-- per-move comment on how good or bad the move was compared to the engine's best move (list sorted by best to worst). The difference is measured in centipawns (100 centipawns = 1 pawn). The second label of a pair is used instead of the first when the position is losing, i.e. its score is below -115 (`DISADVANTAGE` or `LOSING`).
+- per-move comment on how good or bad the move was compared to the engine's best move (list sorted by best to worst). The difference is measured in centipawns (100 centipawns = 1 pawn). apgn turns off the contempt of engines that have it (Stockfish 11 does), which would score a position higher for the player who is to move. The second label of a pair is used instead of the first when the position is losing, i.e. its score is below -115 (`DISADVANTAGE` or `LOSING`).
   1. **`brilliant !!!` or `accurate !!!`**
         - `brilliant !!!` - indicates that the move is the best move (or forces mate at least as fast as the engine's best move, or avoids a mate that the engine's own move walks into).
         - `accurate !!!` - the move is the best move, but the player is still in a losing position (also used for the best defence when the player is getting mated).
@@ -26,7 +26,7 @@ The `analyzed-<original-pgn-filename>.pgn` will contain the following:
   5. **`mistake ??`** - the move is 70 to 140 centipawns worse than the best move.
   6. **`mistake ???`** - the move is 140 to 222 centipawns worse than the best move (also used when the player gets mated sooner than with the best defence).
   7. **`missed !?? | blunder !??`** - the move is 222 or more centipawns worse than the best move.
-        1. `missed` is when a player failed to find the best move that gives a very large advantage (missed win), but the player's score is still 0 or better. Also used for a forced mate that is slower than the engine's, or for missing a forced mate while still winning.
+        1. `missed` is when a player failed to find the best move that gives a very large advantage (missed win), but the player's score is still 0 or better. Also used for a forced mate that is slower than the engine's, or for missing a forced mate while the score is still 0 or better.
         2. `blunder` is a losing move that is highly likely to cause the player to lose at the end. Also used for a move that allows a forced mate.
   
 - per-move comment on what is the current status of the player (list sorted by best to worst).
@@ -108,13 +108,14 @@ The `analyzed-stats-<original-pgn-filename>.json` file will contain, for every g
 
     use the `chmod` command in ubuntu to allow programs to read, write and execute process, e.g. `chmod +x bin/engines/stockfish bin/pgn-extract/pgn-extract`.
 
-- when something goes wrong (for example a pgn file that does not exist, an invalid flag value, or a chess engine that stops responding) apgn prints `error: ...` and exits with status 1.
+- when something is wrong with the command line (an invalid flag value, a pgn file that does not exist, output files that cannot be written), or the chess engine does not start, apgn prints `error: ...` and exits with status 1 before it analyses anything.
 
-- when pgn-extract cannot read a game in a pgn file (an illegal move in it, say), apgn shows pgn-extract's messages, names how many games could not be read, analyses the others, and exits with status 1 at the end.
+- after that, a failure does not stop the run. apgn names what went wrong, saves everything it finished, and exits with status 1 at the end:
+    - a game that pgn-extract cannot read (an illegal move in it, say), or a game without a result, is left out. A double forfeit (`0-0`) counts as a game without a result.
+    - a game whose analysis fails, because the chess engine stops or does not answer for two minutes, is left out, and the engine is started again for the next game. When it fails three times in a row apgn gives up on the remaining games.
+    - an analysed game that pgn-extract rejects while writing the analysed pgn file is missing from that file.
 
-- when pgn-extract rejects an analysed game while writing the analysed pgn file, that game is missing from the file. apgn names how many games are missing, still writes the other games and the statistics, and exits with status 1 at the end.
-
-- when the statistics file cannot be written, apgn says so, still writes the analysed games, and exits with status 1 at the end.
+- when you run apgn twice at the same time on the same pgn file, the run that ends last writes the files that stay. Each file is complete, but the pgn and the statistics can come from different runs.
 
 - only the moves of the game itself are analysed. Comments, NAGs and variations in the file are ignored, so a file apgn has already analysed can be analysed again.
 
@@ -146,9 +147,13 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_
 cmake --build build --config Release
 ```
 
-The build puts the `apgn` executable in the repository root and `pgn-extract` in `bin/pgn-extract/`. apgn looks for the `bin` folder (`bin/pgn-extract` and `bin/engines`) next to its own executable, so keep them together when you move it.
+The build puts `apgn` in `build/dist/`, together with everything it needs: `bin/pgn-extract`, `bin/engines`, a sample game and the license. apgn looks for the `bin` folder next to its own executable, so keep them together when you copy it somewhere else.
 
-On Linux the `Makefile` wraps the same commands: `make` (configure and build in `build/`, `CMAKE_CONFIG=Release` by default), `make test` (run the tests) and `make package` (create the release `.zip`).
+The `Makefile` wraps the same commands: `make` (configure and build in `build/`, `CMAKE_CONFIG=Release` by default; `make TARGET=windows` on Windows), `make test` (run the tests) and `make package` (create the release `.zip` in `build/`).
+
+### **Creating a release**
+
+Set the new version in `project(apgn VERSION ...)` in `CMakeLists.txt`, then create a GitHub release whose tag is that version with a `v` in front (`v2.1.0`). The `ci` workflow builds and tests every archive and adds them to the release; it fails when the tag and the version of apgn differ.
 
 ### **Running the tests**
 
@@ -158,11 +163,11 @@ ctest --test-dir build -C Debug -L regression --output-on-failure  # only the bu
 ctest --test-dir build -C Debug -L unit --output-on-failure        # only the unit tests
 ```
 
-The unit tests are in `tests/unit/unit_tests.cpp` (target `unit_tests`). They test apgn's pure functions directly, without a chess engine or pgn-extract: the move assessment (`assess_move`), the annotation text (`annotate_move`), the analysed game's text (`analysed_pgn`) and `pawns_text`.
+The unit tests are in `tests/unit/unit_tests.cpp` (target `unit_tests`). They call apgn's functions directly (everything but `main()` is in the library target `apgn_core`), without pgn-extract: the analysis of a game with a stand-in for the engine, the move assessment, the texts apgn writes, and what it reads from the engine and pgn-extract. The engine wrapper is tested with `fake_engine`, see below.
 
-The sample analysis test (`run_apgn_sample`) analyses a copy of `pgn_samples/first.pgn` in `build/sample/`, so its output files stay out of the source tree.
+The sample analysis test (`run_apgn_sample`) analyses a copy of `pgn_samples/first.pgn` in `build/sample/`, so its output files stay out of the source tree; `check_sample_outputs` checks them.
 
-The regression tests are in `tests/regression/`: one `test_*.cmake` script per fixed bug, registered with CTest automatically (helpers are in `tests/regression/common.cmake`). Tests that need exact engine scores use a small scripted UCI engine, `tests/regression/fake_engine.cpp`, which CMake builds next to apgn (target `fake_engine`). Scripts named `test_posix_*.cmake` are skipped on Windows (they need `make` or POSIX locales). CI runs all of them in the "Regression tests" step.
+The regression tests are in `tests/regression/`: one `test_*.cmake` script per fixed bug, registered with CTest automatically (helpers are in `tests/regression/common.cmake`). Tests that need exact engine scores use a small scripted UCI engine, `tests/regression/fake_engine.cpp`, which CMake builds next to apgn (target `fake_engine`). Scripts named `test_posix_*.cmake` are skipped on Windows (they need `make` or POSIX locales). CI runs every test for debug and release builds.
 
 -------------------------------------------
 
@@ -170,22 +175,24 @@ The regression tests are in `tests/regression/`: one `test_*.cmake` script per f
 
 **Flags:**
 
-```bash
+```
 --engine [PATH] - path to the UCI chess engine executable
                   used for the analysis.
         default: <apgn folder>/bin/engines/stockfish[.exe] (stockfish 11)
 
---player [Both|White|Black] - select one of the options.
-        default: Both
+--player [both|white|black] - the player whose moves are analysed.
+        default: both
 
 --min-loss [N] - do not annotate a move that is less than N pawns worse
-                 than the engine's best move; a move involving a forced mate
-                 is always annotated.
-        default: 0 (annotate every analysed move)
+                 than the engine's best move; a move involving a
+                 forced mate is always annotated.
+        allowed: 0.00 to 10.00 pawns, up to two decimals
+        default: 0.00 pawns (annotate every analysed move)
 
 --stop-at-score [N] - stop analysing a game once its score reaches +N or
-                      -N pawns, or the player who moved has a forced mate;
-                      the moves after it are left unannotated.
+                      -N pawns, or the player who moved has a forced
+                      mate; the moves after it are left unannotated.
+        allowed: 0.01 to 100.00 pawns, up to two decimals
         default: off (analyse every move)
 
 --move-symbols [std|apgn|both] - how to write the move assessment:
@@ -193,50 +200,39 @@ The regression tests are in `tests/regression/`: one `test_*.cmake` script per f
         default: apgn
 
 --eval-format [std|apgn|both] - how to write the score of a move: a
-                                standard [%eval] tag, apgn's own text, or
-                                both.
+                                standard [%eval] tag, apgn's own text,
+                                or both.
         default: apgn
 
---analyse-start-on-move [N] - the move number where the engine will start the
-                              analysis, the engine will skip moves before it.
-        default: 0
+--analyse-start-on-move [N] - the first move that is analysed, the
+                              moves before it are left unannotated.
+        allowed: 0 to 10000
+        default: 0 (0 and 1 are both the first move)
 
---analyse-until-move [N] - the move number where the engine stops the analysis.
-        default: 1,000 (will analyse all pgn game moves below 1,000 moves)
+--analyse-until-move [N] - the last move that is analysed.
+        allowed: 1 to 10000
+        default: 1000 (every move of any real game)
 
---depth [N] - this is how deep the chess engine will analyse
-              the given pgn file, the larger the number the
-              the better the analysis, but will also take
-              more time to finish.
+--depth [N] - how deep the chess engine searches: a larger number
+              gives a better analysis, but takes more time.
+        allowed: 1 to 100
         default: 11
 
---threads [N] - this is the number of the worker threads you want
-                your engine to use, the more threads the faster
-                the analysis, given that you did not exceed your CPUs
-                number of threads, but if you did a bigger thread could
-                also slow down the analysis
-        default: ~75% of cpu threads
+--threads [N] - how many threads the chess engine uses. More threads are
+                faster, up to the number of threads the CPU has. An
+                engine can allow fewer.
+        allowed: 1 to 1024
+        default: ~75% of the CPU's threads
 
---hash-size [N] - size of memory used by the chess engine's hashtables, in Megabytes (MB)
+--hash-size [N] - the size of the chess engine's hash table, in megabytes
+                  (MB). An engine can allow less.
+        allowed: 1 to 33554432
         default: 850
 ```
 
-**Allowed values** - apgn exits with an error when a value is outside these ranges:
+apgn exits with an error when a value is outside the allowed range, or when it does not know a flag. The words that `--player`, `--move-symbols` and `--eval-format` take can be in any letter case.
 
-| flag | allowed values |
-|---|---|
-| `--depth` | 1 to 100 |
-| `--threads` | 1 to 1024 |
-| `--hash-size` | 1 to 33554432 (MB) |
-| `--min-loss` | 0 to 10.00 (pawns, up to two decimals) |
-| `--stop-at-score` | 0.01 to 100.00 (pawns, up to two decimals) |
-| `--move-symbols` | `std`, `apgn` or `both` |
-| `--eval-format` | `std`, `apgn` or `both` |
-| `--analyse-start-on-move` | 0 to 10000 (0 and 1 both start from the first move) |
-| `--analyse-until-move` | 1 to 10000 |
-
-Only files with a `.pgn` extension (in any letter case, e.g. `GAME.PGN`) are treated as pgn files; other arguments are ignored with a message.
-
+Only files with a `.pgn` extension (in any letter case, e.g. `GAME.PGN`) are treated as pgn files; other arguments are ignored with a warning. On Windows, names with characters outside the system's code page need Windows 10 version 1903 or later.
 
 **Defaults Flag values** - if a flag is not specified, the default value will be used.
 
@@ -249,7 +245,7 @@ Only files with a `.pgn` extension (in any letter case, e.g. `GAME.PGN`) are tre
 
 ### **Example 2** - Using Custom Values:
 
-    apgn --player Black --threads 4 myGame1.pgn myGame2.pgn
+    apgn --player black --threads 4 myGame1.pgn myGame2.pgn
 
     # NOTE: these examples will use the custom values for the specified flags
     #      and use the default values for the unspecified flags.
@@ -278,9 +274,9 @@ Only files with a `.pgn` extension (in any letter case, e.g. `GAME.PGN`) are tre
 6. **Follow the format** and **Paste** the pgn's path that you copied to **analyse** the game
 
 **Command Format :**
-  - **```apgn --player White /PATH/GAME.pgn ```** or
+  - **```apgn --player white /PATH/GAME.pgn```** or
 
-  - **```apgn --player <White/Black/Both> --analyse-start-on-move <Positive-Number> --depth <Positive-Number>  --threads <Positive-Number>  /PATH/GAME1.pgn /PATH/GAME2.pgn```**
+  - **```apgn --player <white/black/both> --analyse-start-on-move <Positive-Number> --depth <Positive-Number>  --threads <Positive-Number>  /PATH/GAME1.pgn /PATH/GAME2.pgn```**
   
 you can pass as many pgn file you want to the program
 
@@ -293,7 +289,7 @@ let us say for you have downloaded a pgn from one of your online games where you
 to do that you need to input the command below in your **CMD**
 
 ```
-apgn C:/Users/%USERNAME%/Downloads/yourChessGame.pgn --player White
+apgn C:/Users/%USERNAME%/Downloads/yourChessGame.pgn --player white
 ```
 
 _the command above will analyse **yourChessGame.pgn** file in the downloads folder for the player color white, this will produce another pgn file called **analyzed-yourChessGame.pgn**, this is the pgn file that contains comments for each move on how well you did, and what is the best move for that turn, It will also produce another file called **analyzed-stats-yourChessGame.json**, this will contain statistical information of your moves._

@@ -19,15 +19,7 @@ write_file("${WORK_DIR}/game.pgn" "[Event \"The \\\"Open\\\" \\\\ 2024\"]
 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0
 ")
 
-write_file("${WORK_DIR}/plan.txt" [=[
-0 e2e4 cp:30 cp:30
-1 e7e5 cp:0 cp:0
-2 f1c4 cp:30 cp:30
-3 b8c6 cp:0 cp:0
-4 d1h5 cp:30 cp:30
-5 g8f6 cp:0 cp:0
-6 h5f7 mate:1 mate:1
-]=])
+write_file("${WORK_DIR}/plan.txt" "${SCHOLARS_MATE_PLAN}")
 
 apgn_run(result output
     ENV FAKE_ENGINE_PLAN=${WORK_DIR}/plan.txt

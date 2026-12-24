@@ -32,8 +32,6 @@ write_file("${WORK_DIR}/plan.txt" [=[
 6 h5f7 mate:1 mate:1
 ]=])
 
-set(comment_regex "[A-Z]+[ \n]+(CP|MATE_IN):-?[0-9]+[ \n]*}")
-
 apgn_run(result output
     ENV FAKE_ENGINE_PLAN=${WORK_DIR}/plan.txt
     ARGS --engine "${FAKE_ENGINE}" game.pgn)
@@ -43,7 +41,7 @@ assert_not_contains("${output}" "Failed to make move" "pgn-extract must accept t
 
 read_file(analysed "${WORK_DIR}/analyzed-game.pgn")
 assert_contains("${analysed}" "Qxf7#" "the analysed game must be in the output")
-count_matches(comments "${analysed}" "${comment_regex}")
+count_matches(comments "${analysed}" "${APGN_COMMENT_REGEX}")
 assert_equal("${comments}" "7" "every move of the main line is annotated")
 assert_not_contains("${analysed}" "(" "the input's variation is not part of the analysed game")
 assert_not_contains("${analysed}" "the main line" "the input's comments are not part of the analysed game")

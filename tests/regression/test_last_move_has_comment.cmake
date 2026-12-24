@@ -11,6 +11,6 @@ assert_equal("${result}" "0" "apgn should succeed")
 read_file(analysed "${WORK_DIR}/analyzed-game.pgn")
 # 7 plies in the game, every one of them must carry an analysis comment.
 # e.g. "{ brilliant !!! WINNING CP:276 }"; pgn-extract may wrap lines anywhere.
-count_matches(comments "${analysed}" "[A-Z]+[ \n]+(CP|MATE_IN):-?[0-9]+[ \n]+}")
+count_matches(comments "${analysed}" "${APGN_COMMENT_REGEX}")
 assert_equal("${comments}" "7" "number of analysed moves with a comment")
 assert_matches("${analysed}" "Qxf7#[ \n]+{" "the final move (4. Qxf7#) must have a comment")

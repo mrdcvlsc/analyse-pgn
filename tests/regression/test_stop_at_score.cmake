@@ -38,8 +38,6 @@ write_file("${WORK_DIR}/plan-inside.txt" [=[
 6 a2a4 cp:20 cp:10
 ]=])
 
-set(comment_regex "[A-Z]+[ \n]+(CP|MATE_IN):-?[0-9]+[ \n]*}")
-
 # ---- the score crosses the limit in the middle of the game ----
 
 apgn_run(result output
@@ -52,7 +50,7 @@ assert_contains("${output}" "on move 2" "the message must name the move it stopp
 assert_not_contains("${output}" "no plan for ply" "the engine must not be asked about the moves after the limit")
 
 read_file(analysed "${WORK_DIR}/analyzed-game.pgn")
-count_matches(comments "${analysed}" "${comment_regex}")
+count_matches(comments "${analysed}" "${APGN_COMMENT_REGEX}")
 assert_equal("${comments}" "3" "annotated moves before the limit was reached")
 assert_matches("${analysed}" "Bc4[ \n]+{[^}]*CP:214" "the move that crossed the limit keeps its annotation")
 assert_not_matches("${analysed}" "Nc6[ \n]+{" "2... Nc6 comes after the limit, it must not be annotated")
@@ -60,15 +58,7 @@ assert_not_matches("${analysed}" "Qxf7#[ \n]+{" "4. Qxf7# comes after the limit,
 assert_contains("${analysed}" "Qxf7#" "the moves after the limit must still be in the output")
 
 read_file(stats "${WORK_DIR}/analyzed-stats-game.json")
-set(white_moves 0)
-set(black_moves 0)
-string(JSON player_count LENGTH "${stats}" games 0 player_stats)
-math(EXPR last_player "${player_count} - 1")
-foreach(index RANGE ${last_player})
-    string(JSON color GET "${stats}" games 0 player_stats ${index} player_color)
-    string(JSON count LENGTH "${stats}" games 0 player_stats ${index} centipawns)
-    set(${color}_moves ${count})
-endforeach()
+count_player_moves(white_moves black_moves "${stats}" 0)
 assert_equal("${white_moves}" "2" "the statistics count only the analysed white moves")
 assert_equal("${black_moves}" "1" "the statistics count only the analysed black moves")
 
@@ -83,7 +73,7 @@ assert_contains("${output}" "on move 1" "the message must name the move it stopp
 assert_not_contains("${output}" "no plan for ply" "the engine must not be asked about the moves after the mate")
 
 read_file(analysed "${WORK_DIR}/analyzed-mate.pgn")
-count_matches(comments "${analysed}" "${comment_regex}")
+count_matches(comments "${analysed}" "${APGN_COMMENT_REGEX}")
 assert_equal("${comments}" "1" "only the move that found the mate is annotated")
 
 # ---- a game that stays inside the limit is analysed to the end ----
@@ -95,7 +85,7 @@ assert_equal("${result}" "0" "apgn should succeed")
 assert_not_contains("${output}" "skipping the rest" "a game inside the limit must be analysed to the end")
 
 read_file(analysed "${WORK_DIR}/analyzed-inside.pgn")
-count_matches(comments "${analysed}" "${comment_regex}")
+count_matches(comments "${analysed}" "${APGN_COMMENT_REGEX}")
 assert_equal("${comments}" "7" "every move of a game inside the limit is annotated")
 
 # ---- the limit applies per game: the next game is still analysed ----
@@ -107,7 +97,7 @@ assert_equal("${result}" "0" "apgn should succeed")
 
 read_file(analysed "${WORK_DIR}/analyzed-two.pgn")
 assert_contains("${analysed}" "Second game" "both games must be in the output")
-count_matches(comments "${analysed}" "${comment_regex}")
+count_matches(comments "${analysed}" "${APGN_COMMENT_REGEX}")
 assert_equal("${comments}" "6" "both games are analysed until they reach the limit")
 
 # ---- a mate the player missed does not decide the game ----
@@ -133,7 +123,7 @@ assert_equal("${result}" "0" "apgn should succeed")
 assert_not_contains("${output}" "skipping the rest" "a missed mate that leaves a level game must not stop the analysis")
 
 read_file(analysed "${WORK_DIR}/analyzed-missed.pgn")
-count_matches(comments "${analysed}" "${comment_regex}")
+count_matches(comments "${analysed}" "${APGN_COMMENT_REGEX}")
 assert_equal("${comments}" "7" "every move after the missed mate is still annotated")
 assert_matches("${analysed}" "e4[ \n]+{[ \n]*missed" "1. e4 is annotated as a missed mate")
 
@@ -166,7 +156,7 @@ assert_not_contains("${output}" "on move 3," "3... Nf6 only allows a mate, it mu
 assert_contains("${output}" "forced mate found on move 4," "the analysis stops when white has the mate")
 
 read_file(analysed "${WORK_DIR}/analyzed-allowed.pgn")
-count_matches(comments "${analysed}" "${comment_regex}")
+count_matches(comments "${analysed}" "${APGN_COMMENT_REGEX}")
 assert_equal("${comments}" "7" "every move up to the mate is annotated")
 
 # ---- invalid values ----

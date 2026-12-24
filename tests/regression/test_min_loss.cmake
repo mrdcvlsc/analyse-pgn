@@ -30,15 +30,13 @@ write_file("${WORK_DIR}/plan.txt" [=[
 ]=])
 
 set(engine_env FAKE_ENGINE_PLAN=${WORK_DIR}/plan.txt)
-set(comment_regex "[A-Z]+[ \n]+(CP|MATE_IN):-?[0-9]+[ \n]*}")
-
 # ---- without the flag every analysed move is annotated, as before ----
 
 apgn_run(result output ENV ${engine_env} ARGS --engine "${FAKE_ENGINE}" game.pgn)
 assert_equal("${result}" "0" "apgn should succeed without the flag")
 
 read_file(analysed "${WORK_DIR}/analyzed-game.pgn")
-count_matches(comments "${analysed}" "${comment_regex}")
+count_matches(comments "${analysed}" "${APGN_COMMENT_REGEX}")
 assert_equal("${comments}" "7" "annotated moves without --min-loss")
 
 # ---- with --min-loss 0.50 only the losses of 50 centipawns or more remain ----
@@ -47,7 +45,7 @@ apgn_run(result output ENV ${engine_env} ARGS --engine "${FAKE_ENGINE}" --min-lo
 assert_equal("${result}" "0" "apgn should succeed with --min-loss 0.50")
 
 read_file(filtered "${WORK_DIR}/analyzed-same.pgn")
-count_matches(comments "${filtered}" "${comment_regex}")
+count_matches(comments "${filtered}" "${APGN_COMMENT_REGEX}")
 assert_equal("${comments}" "4" "annotated moves with --min-loss 0.50")
 
 assert_not_matches("${filtered}" "1\\. e4[ \n]+{" "1. e4 loses 20, it must not be annotated")
@@ -87,5 +85,5 @@ apgn_run(result output ENV ${engine_env} ARGS --engine "${FAKE_ENGINE}" --min-lo
 assert_equal("${result}" "0" "--min-loss 0000000000.50 is 0.50 and must be accepted")
 
 read_file(zeros "${WORK_DIR}/analyzed-zeros.pgn")
-count_matches(comments "${zeros}" "${comment_regex}")
+count_matches(comments "${zeros}" "${APGN_COMMENT_REGEX}")
 assert_equal("${comments}" "4" "--min-loss 0000000000.50 behaves like --min-loss 0.50")

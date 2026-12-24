@@ -125,6 +125,30 @@ function(count_matches var text regex)
     set(${var} ${count} PARENT_SCOPE)
 endfunction()
 
+# count_player_moves(<white_var> <black_var> <stats> <game index>) - how many
+# analysed moves of each player are in the statistics. A player without any is
+# left out of them.
+function(count_player_moves white_var black_var stats game_index)
+    set(white_moves 0)
+    set(black_moves 0)
+    string(JSON player_count LENGTH "${stats}" games ${game_index} player_stats)
+
+    if(player_count GREATER 0)
+        math(EXPR last_player "${player_count} - 1")
+        foreach(index RANGE ${last_player})
+            string(JSON color GET "${stats}" games ${game_index} player_stats ${index} player_color)
+            string(JSON ${color}_moves LENGTH "${stats}" games ${game_index} player_stats ${index} centipawns)
+        endforeach()
+    endif()
+
+    set(${white_var} ${white_moves} PARENT_SCOPE)
+    set(${black_var} ${black_moves} PARENT_SCOPE)
+endfunction()
+
+# Matches the end of the comment apgn writes after a move, one match for each
+# annotated move: "UNCERTAIN CP:25 }".
+set(APGN_COMMENT_REGEX "[A-Z]+[ \n]+(CP|MATE_IN):-?[0-9]+[ \n]*}")
+
 # A short game ending in mate (7 plies + result token).
 set(SCHOLARS_MATE_PGN [=[[Event "Scholar's mate"]
 [Site "?"]
@@ -136,6 +160,16 @@ set(SCHOLARS_MATE_PGN [=[[Event "Scholar's mate"]
 
 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0
 ]=])
+
+# A FAKE_ENGINE_PLAN for it (see fake_engine.cpp): every move is the engine's best one.
+set(SCHOLARS_MATE_PLAN "0 e2e4 cp:30 cp:30
+1 e7e5 cp:0 cp:0
+2 f1c4 cp:30 cp:30
+3 b8c6 cp:0 cp:0
+4 d1h5 cp:30 cp:30
+5 g8f6 cp:0 cp:0
+6 h5f7 mate:1 mate:1
+")
 
 # A game with a promotion (11 plies).
 set(PROMOTION_PGN [=[[Event "Promotion"]

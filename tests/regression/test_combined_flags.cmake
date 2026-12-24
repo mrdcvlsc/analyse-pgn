@@ -108,7 +108,7 @@ assert_contains("${output}" "on move 2, skipping the rest of this game" "the bes
 assert_not_contains("${output}" "no plan for ply" "the engine must not be asked about the moves after the stop")
 
 read_file(analysed "${WORK_DIR}/analyzed-loss_stop.pgn")
-count_matches(comments "${analysed}" "[A-Z]+[ \n]+(CP|MATE_IN):-?[0-9]+[ \n]*}")
+count_matches(comments "${analysed}" "${APGN_COMMENT_REGEX}")
 assert_equal("${comments}" "1" "only 1... e5 loses enough to be annotated")
 assert_matches("${analysed}" "e5[ \n]+{[ \n]*inaccurate" "1... e5 is annotated")
 assert_not_matches("${analysed}" "Bc4[ \n]+{" "2. Bc4 is under the minimum loss: not annotated, although it stopped the analysis")

@@ -23,7 +23,7 @@ apgn_run(result output
 assert_equal("${result}" "0" "apgn should succeed")
 
 read_file(analysed "${WORK_DIR}/analyzed-game.pgn")
-count_matches(comments "${analysed}" "[A-Z]+[ \n]+(CP|MATE_IN):-?[0-9]+[ \n]*}")
+count_matches(comments "${analysed}" "${APGN_COMMENT_REGEX}")
 assert_equal("${comments}" "7" "every move is annotated")
 assert_matches("${analysed}" "1\\.[ \n]+e4[ \n]+{[^}]*CP:30[ \n]*}[ \n]+\\(1\\.[ \n]+d4[ \n]+{[^}]*CP:50" "1. e4 has its own score and best move")
 assert_matches("${analysed}" "Qxf7#[ \n]+{[^}]*CP:10[ \n]*}[ \n]+\\(4\\.[ \n]+a4[ \n]+{[^}]*CP:20" "the last move still has its own score and best move")

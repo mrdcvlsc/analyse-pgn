@@ -12,15 +12,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/common.cmake)
 
 write_file("${WORK_DIR}/games.pgn" "${SCHOLARS_MATE_PGN}\n${SCHOLARS_MATE_PGN}")
 write_file("${WORK_DIR}/more.pgn" "${SCHOLARS_MATE_PGN}")
-write_file("${WORK_DIR}/plan.txt" [=[
-0 e2e4 cp:30 cp:30
-1 e7e5 cp:0 cp:0
-2 f1c4 cp:30 cp:30
-3 b8c6 cp:0 cp:0
-4 d1h5 cp:30 cp:30
-5 g8f6 cp:0 cp:0
-6 h5f7 mate:1 mate:1
-]=])
+write_file("${WORK_DIR}/plan.txt" "${SCHOLARS_MATE_PLAN}")
 
 set(spin_options "Hash type spin default 16 min 1 max 64|Threads type spin default 1 min 1 max 8")
 

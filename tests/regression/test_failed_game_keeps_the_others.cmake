@@ -17,17 +17,9 @@ set(longer_game [=[[Event "Engine stops"]
 1. e4 e5 2. Bc4 Nc6 3. Qh5 g6 4. Qf3 Nf6 5. Ne2 *
 ]=])
 
-write_file("${WORK_DIR}/plan.txt" [=[
-0 e2e4 cp:30 cp:30
-1 e7e5 cp:0 cp:0
-2 f1c4 cp:30 cp:30
-3 b8c6 cp:0 cp:0
-4 d1h5 cp:30 cp:30
-5 g8f6 cp:0 cp:0
-6 h5f7 mate:1 mate:1
-7 g8f6 cp:0 cp:0
+write_file("${WORK_DIR}/plan.txt" "${SCHOLARS_MATE_PLAN}7 g8f6 cp:0 cp:0
 8 exit cp:0 cp:0
-]=])
+")
 
 write_file("${WORK_DIR}/first.pgn" "${SCHOLARS_MATE_PGN}\n${longer_game}\n${SCHOLARS_MATE_PGN}")
 write_file("${WORK_DIR}/second.pgn" "${SCHOLARS_MATE_PGN}")
