@@ -1,22 +1,25 @@
 #pragma once
 
-#include <ctime>
-#include <string>
-#include <iostream>
-#include <iomanip>
 #include <filesystem>
-#include <thread>
+#include <iostream>
+#include <string>
 
+// the time as "2025-01-31+13:45:59", for DEBUG_LOG
 std::string get_timestamp();
 
+// DEBUG_LOG prints a message with the time and the place in the code, in debug builds only. a release build still
+// compiles the message (without running it), so that both kinds of builds accept the same code.
 #ifndef NDEBUG
-    #define DEBUG_LOG(x) std::cout << get_timestamp() << "|t(" << std::this_thread::get_id() << ")" << "[" << std::filesystem::path(std::string(__FILE__)).filename().string()  << ':' << __LINE__ << "]: " << (x) << '\n';
-    #define DEBUG_ERR(x) std::cerr << get_timestamp() << "|t(" << std::this_thread::get_id() << ")" << "[" << std::filesystem::path(std::string(__FILE__)).filename().string()  << ':' << __LINE__ << "]: " << (x) << '\n';
-    #define DEBUG_LOG_HEX(x) std::cout << get_timestamp() << "|t(" << std::this_thread::get_id() << ")" << "[" << std::filesystem::path(std::string(__FILE__)).filename().string()  << ':' << __LINE__ << "]: " << std::hex << (x) << std::dec << '\n';
-    #define DEBUG_ERR_HEX(x) std::cerr << get_timestamp() << "|t(" << std::this_thread::get_id() << ")" << "[" << std::filesystem::path(std::string(__FILE__)).filename().string()  << ':' << __LINE__ << "]: " << std::hex << (x) << std::dec << '\n';
+#define DEBUG_LOG(x)                                                                                                    \
+    do {                                                                                                                \
+        std::cout << get_timestamp() << "[" << std::filesystem::path(__FILE__).filename().string() << ':' << __LINE__   \
+                  << "]: " << (x) << '\n';                                                                              \
+    } while (0)
 #else
-    #define DEBUG_LOG(x) do { } while (0)
-    #define DEBUG_ERR(x) do { } while (0)
-    #define DEBUG_LOG_HEX(x) do { } while (0)
-    #define DEBUG_ERR_HEX(x) do { } while (0)
+#define DEBUG_LOG(x)                                                                                                    \
+    do {                                                                                                                \
+        if (false) {                                                                                                    \
+            std::cout << (x);                                                                                           \
+        }                                                                                                               \
+    } while (0)
 #endif

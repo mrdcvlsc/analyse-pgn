@@ -1,4 +1,4 @@
-#include "get_exe_dir.hpp"
+#include "install_paths.hpp"
 #include "logger.hpp"
 
 #include <cstdint>

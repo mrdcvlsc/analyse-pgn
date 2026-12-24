@@ -7,12 +7,12 @@
 // FAKE_ENGINE_PLAN
 //     Path to a plan file. Each non-empty line not starting with '#' is
 //
-//         <ply> <bestmove> <best_score> <player_score>
+//         <ply> <bestmove> <best_score> <played_score>
 //
 //     <ply> is the number of moves in the current position (0 = start).
 //     Scores are written as cp:<n> or mate:<n>, from the side to move.
 //     A plain `go` answers with <bestmove> and <best_score>; a
-//     `go ... searchmoves <move>` answers with <move> and <player_score>.
+//     `go ... searchmoves <move>` answers with <move> and <played_score>.
 //     With `exit` as <bestmove> the engine exits instead of answering.
 //
 // FAKE_ENGINE_OPTIONS
@@ -56,7 +56,7 @@ namespace {
 struct PlannedSearch {
     std::string bestmove;
     std::string best_score;
-    std::string player_score;
+    std::string played_score;
 };
 
 [[noreturn]] void fail(const std::string &message) {
@@ -207,7 +207,7 @@ int main() {
             if (mode != "ignore_searchmoves" && searchmoves != words.end() &&
                 std::next(searchmoves) != words.end()) {
                 move  = *std::next(searchmoves);
-                score = planned->second.player_score;
+                score = planned->second.played_score;
             }
 
             std::vector<std::string> answer;

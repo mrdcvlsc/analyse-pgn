@@ -1,6 +1,6 @@
 #include "save_games.hpp"
 
-#include "../utils/get_exe_dir.hpp"
+#include "../utils/install_paths.hpp"
 #include "../utils/logger.hpp"
 #include "../utils/messages.hpp"
 #include "../utils/output_file.hpp"

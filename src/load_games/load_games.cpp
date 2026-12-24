@@ -1,6 +1,6 @@
 #include "load_games.hpp"
 
-#include "../utils/get_exe_dir.hpp"
+#include "../utils/install_paths.hpp"
 #include "../utils/logger.hpp"
 #include "../utils/messages.hpp"
 #include "../utils/pgn_extract_log.hpp"
@@ -65,9 +65,9 @@ LoadedGames load_games(const std::filesystem::path &pgn_file) {
 
     // the games pgn-extract left out (an illegal move), and the ones without a result
     if (report.games_in_file > loaded.games.size()) {
-        loaded.unread_games = report.games_in_file - loaded.games.size();
+        loaded.unread_game_count = report.games_in_file - loaded.games.size();
 
-        warn("could not read " + std::to_string(loaded.unread_games) + " of the " +
+        warn("could not read " + std::to_string(loaded.unread_game_count) + " of the " +
              std::to_string(report.games_in_file) + " games in " + shown_name +
              " (see the messages above; a game needs a result such as 1-0), they are not analysed");
     }

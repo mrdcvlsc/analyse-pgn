@@ -31,11 +31,11 @@ OutputPaths output_paths(const std::filesystem::path &pgn_file) {
 
 // what could not be done, over every pgn file
 struct Problems {
-    std::size_t unread_game_count    = 0; // games that pgn-extract could not read
-    std::size_t failed_game_count    = 0; // games whose analysis failed, or was not tried after giving up
-    std::size_t unsaved_game_count   = 0; // analysed games that could not be written
+    std::size_t unread_game_count     = 0; // games that pgn-extract could not read
+    std::size_t failed_game_count     = 0; // games whose analysis failed, or was not tried after giving up
+    std::size_t unsaved_game_count    = 0; // analysed games that could not be written
     std::size_t unwritten_stats_count = 0;
-    std::size_t failed_file_count    = 0; // files that could not be read, or were not tried after giving up
+    std::size_t failed_file_count     = 0; // files that could not be read, or were not tried after giving up
 
     // prints a line for every kind of problem, returns whether there was any
     bool report() const {
@@ -60,7 +60,7 @@ void analyse_file(const std::filesystem::path &pgn_file, GameAnalyser &analyser,
     std::cout << "\nloading chess games in " << printable(pgn_file) << " file...\n";
 
     const auto loaded = load_games(pgn_file);
-    problems.unread_game_count += loaded.unread_games;
+    problems.unread_game_count += loaded.unread_game_count;
 
     if (loaded.games.empty()) {
         warn("no games found in " + printable(pgn_file) +

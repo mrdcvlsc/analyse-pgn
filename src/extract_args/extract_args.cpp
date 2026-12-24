@@ -1,6 +1,6 @@
 #include "extract_args.hpp"
 
-#include "../utils/get_exe_dir.hpp"
+#include "../utils/install_paths.hpp"
 #include "../utils/messages.hpp"
 #include "flags.hpp"
 

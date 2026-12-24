@@ -65,7 +65,7 @@ add_library(apgn_core STATIC
     ${CMAKE_SOURCE_DIR}/src/generate_stats/game_stats.cpp
     ${CMAKE_SOURCE_DIR}/src/generate_stats/tag_text.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/process_utils.cpp
-    ${CMAKE_SOURCE_DIR}/src/utils/get_exe_dir.cpp
+    ${CMAKE_SOURCE_DIR}/src/utils/install_paths.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/logger.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/messages.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/output_file.cpp

@@ -95,13 +95,13 @@ assert_matches("${analysed}" "Qxf7#[ \n]+\\$16[ \n]+{" "4. Qxf7#: white slightly
 
 apgn_run(result output ENV ${first_env} ARGS --engine "${FAKE_ENGINE}" plain.pgn)
 assert_equal("${result}" "0" "apgn should succeed without the flag")
-apgn_run(result output ENV ${first_env} ARGS --engine "${FAKE_ENGINE}" --move-symbols apgn nags.pgn)
+write_file("${WORK_DIR}/apgn.pgn" "${SCHOLARS_MATE_PGN}")
+apgn_run(result output ENV ${first_env} ARGS --engine "${FAKE_ENGINE}" --move-symbols apgn apgn.pgn)
 assert_equal("${result}" "0" "apgn should succeed with --move-symbols apgn")
 
 read_file(plain "${WORK_DIR}/analyzed-plain.pgn")
-read_file(explicit_apgn "${WORK_DIR}/analyzed-nags.pgn")
-string(REPLACE "nags" "plain" explicit_apgn_renamed "${explicit_apgn}")
-assert_equal("${explicit_apgn_renamed}" "${plain}" "--move-symbols apgn must match the output without the flag")
+read_file(explicit_apgn "${WORK_DIR}/analyzed-apgn.pgn")
+assert_equal("${explicit_apgn}" "${plain}" "--move-symbols apgn must match the output without the flag")
 assert_not_contains("${plain}" "$1" "the default output has no NAGs")
 assert_matches("${plain}" "1\\.[ \n]+e4[ \n]+{[ \n]*brilliant" "the default output keeps apgn's words")
 
