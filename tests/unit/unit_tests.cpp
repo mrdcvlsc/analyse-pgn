@@ -282,6 +282,8 @@ void test_text() {
     check_equal(tag_text("Jos\xc3\xa9"), "Jos\xc3\xa9", "UTF-8 stays as it is");
     check_equal(printable(std::string("a\x1b[2Jb\xc2\x9b\tc\xc3\xa9")), "a?[2Jb?\tc\xc3\xa9",
         "control characters");
+    check_equal(printable_lines("a\x1b[2J\r\nb\rc\n\nd"), "a?[2J\nb?c\n\nd", "only line breaks are kept");
+    check_equal(printable_lines("a\n"), "a\n", "a line break at the end is kept");
 }
 
 } // namespace

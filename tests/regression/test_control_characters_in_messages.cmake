@@ -1,6 +1,9 @@
 # Bug: apgn showed pgn-extract's messages as they were. They repeat the tags of
 # a game, so a pgn file from somebody else could send control sequences to the
 # terminal: move the cursor over earlier output, change the window title, ...
+#
+# The messages of a debug build (DEBUG_LOG) show whole games, so this test
+# checks more in a debug build than in a release build.
 
 include(${CMAKE_CURRENT_LIST_DIR}/common.cmake)
 

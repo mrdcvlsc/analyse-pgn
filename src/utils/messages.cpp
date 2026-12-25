@@ -25,6 +25,29 @@ std::string printable(const std::string &text) {
     return result;
 }
 
+std::string printable_lines(const std::string &text) {
+    std::string result;
+    std::size_t line_start = 0;
+
+    while (true) {
+        const auto line_end = text.find('\n', line_start);
+        auto line           = text.substr(line_start, line_end - line_start);
+
+        if (line_end != std::string::npos && line.ends_with('\r')) {
+            line.pop_back(); // windows ends a line with \r\n
+        }
+
+        result += printable(line);
+
+        if (line_end == std::string::npos) {
+            return result;
+        }
+
+        result += '\n';
+        line_start = line_end + 1;
+    }
+}
+
 std::string printable(const std::filesystem::path &path) {
     return printable(path.string());
 }
